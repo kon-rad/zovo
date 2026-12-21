@@ -91,6 +91,7 @@ export function buildSystemPrompt(input: PromptInputs): Assembled {
     ? `Skills you can load with read_skill(name) when a task matches:\n${skillsIndex(input.skills)}`
     : '';
   return assemble([
+    ...(process.env.ZOVO_CHAT_CONTEXT && !input.task ? [{ name: 'chat', text: process.env.ZOVO_CHAT_CONTEXT, cap: 0 }] : []),
     { name: 'identity', text: input.persona ? personaHeader(input.persona) : DEFAULT_IDENTITY, cap: 0 },
     { name: 'persona', text: input.persona?.definition ?? '', cap: cap('persona') },
     { name: 'rules', text: rulesPath ? readFileSync(rulesPath, 'utf8') : '', cap: cap('rules') },

@@ -266,3 +266,9 @@ Claude board runs use the local Claude permission policy by default. Setting `ag
 Set `org.ticketMachine` in secondbrain.json to the default paired machine ID. Override it with the paired machine field on the board or `zovo board create "Draft an episode" --to writer --host studio`. A ticket is a fresh Agent Dock run. Coding is the common queue label for every task, including writing and media. Repo is optional context. The worker uses the machine account's permissions, installed tools, roster and runtime settings. Only give board assignment access to people and agents you trust to run those tools.
 
 A machine polls with its pairing credential. The board leases a ready card only to that machine and records the result. Offline machines leave cards queued. No other dispatcher should launch the same work. An agent can report a blocker by starting its reply with BLOCKED. A process failure blocks the ticket. A successful process exit records the agent's reply, without independently checking the deliverable.
+
+## Launch modes
+
+Keep compiled persona text common to all modes. Interactive sessions work with the owner. A board worker owns its lease and final response. Forum callers pass the reply instructions via the forum argument and handle delivery themselves.
+
+For scheduled tickets a trusted vault may provide a local validator at `.agents/cc-cron/validate_input.py`. It receives only title and body as JSON on stdin, with no shell interpolation. Exit zero to continue. On failure print a short public reason only. Agent Dock blocks before model startup on failure, timeout or a missing validator for a ticket marked `Input-Receipt:`. The validator runs as the worker and must be reviewed as executable code.

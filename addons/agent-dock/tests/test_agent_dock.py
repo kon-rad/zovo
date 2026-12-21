@@ -185,7 +185,7 @@ def test_codex_gets_the_persona_and_uses_its_own_default(vault, fake_bin):
     s["runtimes"]["codex"]["model"] = "configured"
     info = {"runtime": "codex", "model": "ollama/local-model"}
     assert dock.pick_model("codex", info, s, None) == "configured"
-    assert argv[-1].startswith("# ada, Head of Research") and "name: ada" not in argv[-1]
+    assert argv[-1].startswith("Mode: live terminal chat") and "# ada, Head of Research" in argv[-1] and "name: ada" not in argv[-1]
     assert meta["provider"] == "openai"
 
 
@@ -441,7 +441,7 @@ def test_agy_uses_lowest_tier_default_model_and_strips_markers(vault, fake_bin):
     info = dock.agent_info(vault, s, "ada")
     argv, meta = dock.build_runtime_command("ada", info, "agy", s, vault, host="box")
     assert argv[1:4] == ["--model", "gemini-4-hydrogen-low", "-i"]
-    assert argv[4].startswith("# ada, Head of Research") and "live terminal chat" in argv[4]
+    assert "# ada, Head of Research" in argv[4] and "live terminal chat" in argv[4]
     assert meta == {"model": "gemini-4-hydrogen-low", "provider": "google"}
 
     argv2, meta2 = dock.build_runtime_command("ada", info, "agy", s, vault, model="gemini-4-neon-high")
@@ -494,7 +494,7 @@ def test_board_launch_uses_roster_and_passes_task_as_data(vault, fake_bin, monke
         if comments:
             assert "owner" in argv[-1] and "Use the revised brief" in argv[-1]
             assert "2030-01-01T00:00:00Z" in argv[-1]
-        assert "secondbrain board show t_12345678 --json" in argv[-1]
+        assert "zovo board show t_12345678 --json" in argv[-1]
         assert run.call_args.kwargs["env"]["ORG_AGENT"] == "bo"
 
 
