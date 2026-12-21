@@ -247,3 +247,12 @@ An optional worker polls the application for a registered text command. The appl
 ### Paired ticket comment context
 
 The authenticated paired-board claim returns the claimed card and its comments in posting order from the same database transaction. Only comments belonging to that claimed card are selected. The host forwards the snapshot to Agent Dock, which preserves comment authors and timestamps in the runtime prompt and asks the worker to refresh the ticket before reporting a blocker or finishing. Later owner corrections are therefore available through the ordinary board read. An older payload without comments still starts successfully.
+
+### Local render queue
+
+The optional [Agent Dock render worker](../addons/agent-dock/README.md#renders)
+stores machine-local jobs in SQLite under the user's Application Support.
+The CLI commits batches atomically. A per-user LaunchAgent takes a file lock,
+claims one eligible row and supervises the foreground process group. A stale
+running row becomes interrupted on recovery. The Renders pane reads the same
+CLI as agents. No web endpoint, server database or cloud scheduler is involved.

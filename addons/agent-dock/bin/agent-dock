@@ -22,6 +22,9 @@ import signal
 import socket
 import subprocess
 import sys
+
+# Keep voice imports from changing the signed application bundle.
+sys.dont_write_bytecode = True
 import time
 import urllib.request
 import uuid

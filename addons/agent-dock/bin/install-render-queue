@@ -1,0 +1,33 @@
+#!/usr/bin/env python3
+"""Install a private worker that runs at login and checks every minute."""
+import os
+import plistlib
+import subprocess
+import sys
+from pathlib import Path
+
+if sys.version_info < (3, 11) or sys.platform != "darwin":
+    sys.exit("Requires macOS and Python 3.11 or newer")
+home = Path.home()
+target = home / ".local/bin/render-queue"
+target.parent.mkdir(parents=True, exist_ok=True)
+label = "org.zovo.render-queue"
+agent = home / "Library/LaunchAgents" / (label + ".plist")
+agent.parent.mkdir(parents=True, exist_ok=True)
+domain = f"gui/{os.getuid()}"
+source = Path(__file__).with_name("render-queue").read_text().split("\n", 1)[1]
+tmp = target.with_suffix(".new")
+tmp.write_text(f"#!{sys.executable}\n" + source)
+tmp.chmod(0o755)
+tmp.replace(target)
+path = f"{target.parent}:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+spec = dict(Label=label, ProgramArguments=[str(target), "tick"], RunAtLoad=True,
+            StartInterval=60, ProcessType="Background", LowPriorityIO=True,
+            EnvironmentVariables={"PATH": path},
+            StandardErrorPath=str(home / "Library/Logs/render-queue.log"))
+if agent.exists() and plistlib.loads(agent.read_bytes()) != spec:
+    sys.exit("Existing LaunchAgent differs. Review before replacing it.")
+agent.write_bytes(plistlib.dumps(spec))
+if subprocess.run(["launchctl", "print", f"{domain}/{label}"], capture_output=True).returncode:
+    subprocess.run(["launchctl", "bootstrap", domain, str(agent)], check=True)
+print(target)
