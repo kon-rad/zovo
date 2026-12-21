@@ -52,7 +52,8 @@ async function main() {
       if (!enrollment || machine?.taskKinds?.includes('coding')) {
         tickets = codingTicketOptions(codingVault, homedir(),
           machine?.executables?.codex ?? process.env.SECONDBRAIN_HOST_CODEX ?? 'codex',
-          machine?.executables?.['claude-code'] ?? process.env.SECONDBRAIN_HOST_CLAUDE ?? 'claude');
+          machine?.executables?.['claude-code'] ?? process.env.SECONDBRAIN_HOST_CLAUDE ?? 'claude',
+          machine?.executables?.agy ?? process.env.SECONDBRAIN_HOST_AGY ?? 'agy');
       }
     }
   } catch (error) {

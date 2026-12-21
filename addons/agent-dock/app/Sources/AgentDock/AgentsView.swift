@@ -23,6 +23,7 @@ struct AgentsView: View {
 
     var body: some View {
         if let roster = store.roster {
+            let visibleRuntimes = roster.runtimes.filter { $0.isEnabled }
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 22) {
                     ForEach(teams, id: \.name) { team in
@@ -34,7 +35,7 @@ struct AgentsView: View {
                             LazyVGrid(columns: [GridItem(.adaptive(minimum: 278, maximum: 340), spacing: 14)],
                                       alignment: .leading, spacing: 14) {
                                 ForEach(team.agents) { agent in
-                                    AgentCard(agent: agent, runtimes: roster.runtimes)
+                                    AgentCard(agent: agent, runtimes: visibleRuntimes, globalDefault: roster.default_runtime ?? "")
                                 }
                             }
                         }
@@ -62,6 +63,7 @@ struct AgentCard: View {
     @EnvironmentObject var voice: VoiceController
     let agent: Agent
     let runtimes: [Runtime]
+    let globalDefault: String
     @State private var hovering = false
     @State private var voiceMode = false
 
@@ -154,7 +156,17 @@ struct AgentCard: View {
         return "Open \(agent.displayName) in a terminal on \(rt.label)\(with)"
     }
 
-    private var defaultRuntime: Runtime? { runtimes.first { $0.installed } }
+    private var defaultRuntime: Runtime? {
+        if let eff = agent.effective_runtime, !eff.isEmpty,
+           let match = runtimes.first(where: { $0.id == eff && $0.installed }) {
+            return match
+        }
+        if !globalDefault.isEmpty,
+           let match = runtimes.first(where: { $0.id == globalDefault && $0.installed }) {
+            return match
+        }
+        return runtimes.first { $0.installed }
+    }
 
     private func launchDefault() {
         if let rt = defaultRuntime { launch(rt) }

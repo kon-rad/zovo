@@ -34,7 +34,7 @@ const NAME_RE = /^[a-z0-9][a-z0-9-]{0,31}$/;
 const CHANNEL_RE = /^[a-z0-9][a-z0-9-]{0,79}$/;
 const RISKS = ['normal', 'high'];
 const WORK_TYPES = ['research', 'coding', 'design', 'media', 'writing', 'sales', 'education', 'ops'];
-const RUNTIMES = new Set(['claude-code', 'hermes', 'codex', 'zen-agent', 'human']);
+const RUNTIMES = new Set(['claude-code', 'hermes', 'codex', 'zen-agent', 'agy', 'human']);
 /** Per-bot routing mode (routing_config.py): `fixed` runs the bot on its own model, `routed` lets the router pick. */
 const ROUTING_MODES = ['fixed', 'routed'];
 const FIXED_CAPS = ['merge', 'deploy'];

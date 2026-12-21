@@ -12,6 +12,7 @@ import { commandBytes } from '../subprocess.js';
 import { codingPolicy, githubPublisher, selectedCredential } from './coding.js';
 import { readEffectiveHostRegistry } from './config.js';
 import {
+  AntigravityAdapter,
   ClaudeCodeAdapter,
   CodexAdapter,
   claudeCodingSettings,
@@ -30,6 +31,7 @@ import type { SandboxIsolation } from './os-sandbox.js';
 import type { CodingRuntime, LaunchedTicket, TicketLauncher } from './ticket-worker.js';
 
 export {
+  AntigravityAdapter,
   ClaudeCodeAdapter,
   CodexAdapter,
   claudeCodingSettings,
@@ -222,7 +224,7 @@ export function codingIsolation(
  * The real coding runtime of an enrolled host: its own registry decides the grant, the GitHub token is read here, and
  * the launcher starts Codex or Claude Code, as the contract names, through the unified `HarnessAdapter` + OS sandbox.
  */
-export function hostCodingRuntime(vaultRoot: string, home: string, executable = 'codex', claudeExecutable = 'claude'): { coding: CodingRuntime; launcher: TicketLauncher } {
+export function hostCodingRuntime(vaultRoot: string, home: string, executable = 'codex', claudeExecutable = 'claude', agyExecutable = 'agy'): { coding: CodingRuntime; launcher: TicketLauncher } {
   const state = stateDirectory(home);
   return {
     coding: {
@@ -244,7 +246,8 @@ export function hostCodingRuntime(vaultRoot: string, home: string, executable = 
       }
       let adapter: HarnessAdapter;
       try {
-        adapter = getHarnessAdapter(runtime, { executable: runtime === 'claude-code' ? claudeExecutable : executable });
+        const execForRuntime = runtime === 'claude-code' ? claudeExecutable : runtime === 'agy' ? agyExecutable : executable;
+        adapter = getHarnessAdapter(runtime, { executable: execForRuntime });
       } catch {
         return Promise.reject(new Error('This host has no coding launcher for ' + runtime));
       }
@@ -253,7 +256,7 @@ export function hostCodingRuntime(vaultRoot: string, home: string, executable = 
         workspace,
         prompt: codingPrompt(lease, personaText),
         model,
-        ...(runtime === 'claude-code' ? { outputSchema: BUILDER_REPORT_SCHEMA } : {}),
+        ...(runtime === 'claude-code' || runtime === 'agy' ? { outputSchema: BUILDER_REPORT_SCHEMA } : {}),
         isolation,
         protectedPaths: [vaultRoot, lease.coding?.checkout ?? '/', state],
         env: {},

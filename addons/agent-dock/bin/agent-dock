@@ -39,13 +39,16 @@ DEFAULTS = {
     "terminal": "auto",
     "open": "tab",
     "roster": ROSTER_DEFAULT,
+    "defaultRuntime": "",
+    "ticketMachine": "",
     "runtimes": {
-        "claude": {"command": "claude", "model": "sonnet", "tools": "full"},
-        "codex": {"command": "codex", "model": ""},
-        "hermes": {"command": "hermes", "model": "", "provider": "", "baseUrl": ""},
-        "zen": {"command": "zen-agent", "model": "", "provider": "", "baseUrl": ""},
-        "agy": {"command": "agy", "model": "gemini-4-hydrogen-low"},
+        "claude": {"enabled": True, "command": "claude", "model": "sonnet", "tools": "full"},
+        "codex": {"enabled": True, "command": "codex", "model": ""},
+        "hermes": {"enabled": True, "command": "hermes", "model": "", "provider": "", "baseUrl": ""},
+        "zen": {"enabled": True, "command": "zen-agent", "model": "", "provider": "", "baseUrl": ""},
+        "agy": {"enabled": True, "command": "agy", "model": "gemini-4-hydrogen-low"},
     },
+    "agents": {},
 }
 OLLAMA_DEFAULT = "http://127.0.0.1:11434"
 # Models that embed text and cannot hold a conversation: left out of the model menu.
@@ -106,21 +109,70 @@ def find_vault(arg: str | None) -> Path:
 def load_settings(vault: Path) -> dict:
     merged = json.loads(json.dumps(DEFAULTS))
     f = vault / "secondbrain.json"
-    own = {}
+    doc = {}
     if f.is_file():
         try:
-            own = json.loads(f.read_text()).get("agentDock") or {}
+            doc = json.loads(f.read_text()) or {}
         except (ValueError, AttributeError) as e:
             raise DockError(f"secondbrain.json is not valid JSON: {e}")
+    own = doc.get("agentDock") if isinstance(doc, dict) else {}
+    own = own if isinstance(own, dict) else {}
+    org = doc.get("org") if isinstance(doc, dict) else {}
+    org = org if isinstance(org, dict) else {}
+    if isinstance(org.get("ticketMachine"), str):
+        merged["ticketMachine"] = org["ticketMachine"].strip()
     for key in ("terminal", "open", "roster"):
         if isinstance(own.get(key), str) and own[key]:
             merged[key] = own[key]
+    if isinstance(own.get("defaultRuntime"), str) and own["defaultRuntime"] in RUNTIMES:
+        merged["defaultRuntime"] = own["defaultRuntime"]
     for rt, conf in (own.get("runtimes") or {}).items():
         if rt in merged["runtimes"] and isinstance(conf, dict):
+            if isinstance(conf.get("enabled"), bool):
+                merged["runtimes"][rt]["enabled"] = conf["enabled"]
             merged["runtimes"][rt].update({k: v for k, v in conf.items() if isinstance(v, str)})
             merged["runtimes"][rt]["choices"] = [c for c in conf.get("choices") or []
                                                  if isinstance(c, dict) and isinstance(c.get("model"), str)]
+    for agent_name, aconf in (own.get("agents") or {}).items():
+        if isinstance(agent_name, str) and agent_name and isinstance(aconf, dict):
+            entry = {}
+            if isinstance(aconf.get("runtime"), str) and aconf["runtime"] in RUNTIMES:
+                entry["runtime"] = aconf["runtime"]
+            for k in ("model", "provider", "baseUrl", "machine"):
+                if isinstance(aconf.get(k), str) and aconf[k].strip():
+                    entry[k] = aconf[k].strip()
+            if entry:
+                merged["agents"][agent_name] = entry
     return merged
+
+
+def available_machines(vault: Path) -> list[str]:
+    d = vault / ".agents" / "org" / "config" / "machines"
+    if not d.is_dir():
+        return []
+    return sorted(p.stem for p in d.glob("*.yaml") if p.is_file())
+
+
+def pick_runtime(name: str, info: dict, settings: dict, override: str | None = None) -> str:
+    """Resolve the harness for an agent: explicit override > per-agent override > global default > roster > first enabled."""
+    if override:
+        if override not in RUNTIMES:
+            raise DockError(f"unknown runtime `{override}`: one of {', '.join(RUNTIMES)}")
+        return override
+    enabled = [rt for rt in RUNTIMES if settings["runtimes"][rt].get("enabled", True)]
+    agent_rt = (settings.get("agents") or {}).get(name, {}).get("runtime")
+    if agent_rt in enabled:
+        return agent_rt
+    default_rt = settings.get("defaultRuntime") or ""
+    if default_rt in enabled:
+        return default_rt
+    roster_rt = ROSTER_RUNTIME.get(info.get("runtime") or "")
+    if roster_rt in enabled:
+        return roster_rt
+    for rt in enabled:
+        if resolve_command(settings["runtimes"][rt]["command"]):
+            return rt
+    return enabled[0] if enabled else RUNTIMES[0]
 
 
 # ---------------------------------------------------------------- models to choose from
@@ -201,11 +253,15 @@ def load_roster(vault: Path, settings: dict) -> dict:
 def roster_view(vault: Path, settings: dict) -> dict:
     doc = load_roster(vault, settings)
     out = []
+    agent_overrides = settings.get("agents") or {}
     for name, a in doc["agents"].items():
         if not isinstance(a, dict) or a.get("runtime") == "human":
             continue
         avatar = a.get("avatar")
         avatar_path = str(vault / avatar) if avatar and (vault / avatar).is_file() else None
+        ov = agent_overrides.get(name) or {}
+        eff_rt = pick_runtime(name, a, settings)
+        eff_model = pick_model(eff_rt, a, settings, None, agent_name=name)
         out.append({
             "name": name,
             "role": a.get("role") or "",
@@ -215,15 +271,26 @@ def roster_view(vault: Path, settings: dict) -> dict:
             "avatar": avatar_path,
             "runtime": ROSTER_RUNTIME.get(a.get("runtime") or "", a.get("runtime") or ""),
             "model": a.get("model") or "",
+            "override_runtime": ov.get("runtime") or "",
+            "override_model": ov.get("model") or "",
+            "effective_runtime": eff_rt,
+            "effective_model": eff_model,
         })
     runtimes = []
     for rt in RUNTIMES:
         conf = settings["runtimes"][rt]
-        runtimes.append({"id": rt, "label": LABELS[rt], "installed": bool(resolve_command(conf["command"])),
+        runtimes.append({"id": rt, "label": LABELS[rt], "enabled": bool(conf.get("enabled", True)),
+                         "installed": bool(resolve_command(conf["command"])),
+                         "command": conf.get("command") or "",
                          "model": conf.get("model") or "", "provider": conf.get("provider") or "",
                          "choices": runtime_choices(rt, conf)})
     return {"vault": str(vault), "company": doc.get("company") or "", "host": host_name(),
-            "agents": out, "runtimes": runtimes, "terminal": pick_terminal(settings)}
+            "agents": out, "runtimes": runtimes, "terminal": pick_terminal(settings),
+            "terminal_setting": settings.get("terminal") or "auto",
+            "open_setting": settings.get("open") or "tab",
+            "default_runtime": settings.get("defaultRuntime") or "",
+            "ticket_machine": settings.get("ticketMachine") or "",
+            "machines": available_machines(vault)}
 
 
 def resolve_command(command: str) -> str | None:
@@ -267,9 +334,13 @@ def chat_block(name: str, host: str) -> str:
     )
 
 
-def pick_model(runtime: str, info: dict, settings: dict, override: str | None) -> str:
+def pick_model(runtime: str, info: dict, settings: dict, override: str | None, agent_name: str | None = None) -> str:
     if override:
         return override
+    if agent_name:
+        ov = (settings.get("agents") or {}).get(agent_name) or {}
+        if ov.get("model") and (not ov.get("runtime") or ov.get("runtime") == runtime):
+            return ov["model"]
     if runtime != "codex" and ROSTER_RUNTIME.get(info.get("runtime") or "") == runtime and info.get("model"):
         return info["model"]
     return settings["runtimes"][runtime].get("model") or ""
@@ -284,7 +355,7 @@ def build_runtime_command(name: str, info: dict, runtime: str, settings: dict, v
         raise DockError(f"unknown runtime `{runtime}`: one of {', '.join(RUNTIMES)}")
     conf = settings["runtimes"][runtime]
     exe = resolve_command(conf["command"]) or conf["command"]
-    chosen = pick_model(runtime, info, settings, model)
+    chosen = pick_model(runtime, info, settings, model, agent_name=name)
     block = ticket or chat_block(name, host or host_name())
     persona = persona_text(vault, info)
     opening = (persona + "\n\n" + block).strip()
@@ -433,18 +504,17 @@ def cmd_launch(args) -> int:
     vault = find_vault(args.vault)
     settings = load_settings(vault)
     info = agent_info(vault, settings, args.agent)
-    conf = settings["runtimes"].get(args.runtime) or {}
-    if args.runtime not in RUNTIMES:
-        raise DockError(f"unknown runtime `{args.runtime}`: one of {', '.join(RUNTIMES)}")
+    runtime = pick_runtime(args.agent, info, settings, args.runtime)
+    conf = settings["runtimes"].get(runtime) or {}
     if not resolve_command(conf["command"]):
         raise DockError(f"`{conf['command']}` is not installed on this machine")
-    inner = [str(Path(__file__).resolve()), "run", args.agent, "--runtime", args.runtime, "--vault", str(vault)]
+    inner = [str(Path(__file__).resolve()), "run", args.agent, "--runtime", runtime, "--vault", str(vault)]
     for flag, value in (("--model", args.model), ("--provider", args.provider), ("--base-url", args.base_url)):
         if value:
             inner += [flag, value]
     if args.card:
         inner += ["--card", args.card]
-    title = f"{args.agent} · {LABELS[args.runtime]}"
+    title = f"{args.agent} · {LABELS[runtime]}"
     inner += ["--title", title]
     command = terminal_command(pick_terminal(settings), title, inner, how=settings.get("open") or "tab")
     if args.dry_run:
@@ -459,7 +529,7 @@ def cmd_launch(args) -> int:
             detail = ("macOS has not allowed this app to control the terminal: allow it under "
                       "System Settings > Privacy & Security > Automation, then try again")
         raise DockError(detail)
-    emit(args, {"launched": args.agent, "runtime": args.runtime, "terminal": pick_terminal(settings), "role": info.get("role")},
+    emit(args, {"launched": args.agent, "runtime": runtime, "terminal": pick_terminal(settings), "role": info.get("role")},
          f"opened {title}")
     return 0
 
@@ -533,11 +603,12 @@ def cmd_run(args) -> int:
     vault = find_vault(args.vault)
     settings = load_settings(vault)
     info = agent_info(vault, settings, args.agent)
-    argv, meta = build_runtime_command(args.agent, info, args.runtime, settings, vault, model=args.model,
+    runtime = pick_runtime(args.agent, info, settings, args.runtime)
+    argv, meta = build_runtime_command(args.agent, info, runtime, settings, vault, model=args.model,
                                        provider=args.provider, base_url=args.base_url)
     if not resolve_command(argv[0]):
         raise DockError(f"`{argv[0]}` is not installed on this machine")
-    env = child_env(os.environ, args.agent, args.runtime)
+    env = child_env(os.environ, args.agent, runtime)
     env.update(meta.pop("env", {}))
     run_id = uuid.uuid4().hex[:12]
     if args.title and sys.stdout.isatty():
@@ -546,7 +617,7 @@ def cmd_run(args) -> int:
     child = subprocess.Popen(argv, cwd=str(vault), env=env)
     append_event({
         "event": "start", "id": run_id, "source": "dock", "agent": args.agent, "role": info.get("role") or "",
-        "team": info.get("team_name") or info.get("team") or "", "harness": args.runtime,
+        "team": info.get("team_name") or info.get("team") or "", "harness": runtime,
         "provider": meta["provider"], "model": meta["model"], "ticket": args.card or "", "mode": "interactive",
         "cwd": str(vault), "host": host_name(), "pid": child.pid, "proc_start": proc_start(child.pid),
         "started_at": now_iso(),
@@ -775,6 +846,132 @@ def cmd_history(args) -> int:
     return 0
 
 
+def save_settings(vault: Path, patch: dict) -> dict:
+    """Merge Agent Dock & org.ticketMachine settings into vault/secondbrain.json atomically."""
+    if not isinstance(patch, dict):
+        raise DockError("config payload must be a JSON object")
+    f = vault / "secondbrain.json"
+    doc = {}
+    if f.is_file():
+        try:
+            doc = json.loads(f.read_text())
+        except ValueError as e:
+            raise DockError(f"secondbrain.json is not valid JSON: {e}")
+        if not isinstance(doc, dict):
+            raise DockError("secondbrain.json root must be a JSON object")
+
+    dock_cfg = doc.get("agentDock")
+    if not isinstance(dock_cfg, dict):
+        dock_cfg = {}
+
+    if "terminal" in patch and patch["terminal"] in ("auto", "ghostty", "terminal"):
+        dock_cfg["terminal"] = patch["terminal"]
+    if "open" in patch and patch["open"] in ("tab", "window"):
+        dock_cfg["open"] = patch["open"]
+    if "defaultRuntime" in patch:
+        dr = patch["defaultRuntime"]
+        if dr == "" or dr is None:
+            dock_cfg.pop("defaultRuntime", None)
+        elif dr in RUNTIMES:
+            dock_cfg["defaultRuntime"] = dr
+        else:
+            raise DockError(f"unknown defaultRuntime `{dr}`")
+
+    if "runtimes" in patch:
+        if not isinstance(patch["runtimes"], dict):
+            raise DockError("runtimes must be an object")
+        existing_rts = dock_cfg.get("runtimes")
+        if not isinstance(existing_rts, dict):
+            existing_rts = {}
+        for rt, conf in patch["runtimes"].items():
+            if rt not in RUNTIMES or not isinstance(conf, dict):
+                continue
+            cur = dict(existing_rts.get(rt) or {})
+            if "enabled" in conf and isinstance(conf["enabled"], bool):
+                cur["enabled"] = conf["enabled"]
+            for k in ("model", "provider", "baseUrl", "command"):
+                if k in conf and isinstance(conf[k], str):
+                    val = conf[k].strip()
+                    if val:
+                        cur[k] = val
+                    else:
+                        cur.pop(k, None)
+            existing_rts[rt] = cur
+        dock_cfg["runtimes"] = existing_rts
+
+    if "agents" in patch:
+        if not isinstance(patch["agents"], dict):
+            raise DockError("agents must be an object")
+        cleaned = {}
+        for agent_name, aconf in patch["agents"].items():
+            if not isinstance(agent_name, str) or not agent_name or not isinstance(aconf, dict):
+                continue
+            entry = {}
+            if isinstance(aconf.get("runtime"), str) and aconf["runtime"] in RUNTIMES:
+                entry["runtime"] = aconf["runtime"]
+            for k in ("model", "provider", "baseUrl", "machine"):
+                if isinstance(aconf.get(k), str) and aconf[k].strip():
+                    entry[k] = aconf[k].strip()
+            if entry:
+                cleaned[agent_name] = entry
+        if cleaned:
+            dock_cfg["agents"] = cleaned
+        else:
+            dock_cfg.pop("agents", None)
+
+    doc["agentDock"] = dock_cfg
+
+    if "ticketMachine" in patch:
+        tm = patch["ticketMachine"]
+        org_cfg = doc.get("org")
+        if not isinstance(org_cfg, dict):
+            org_cfg = {}
+        if isinstance(tm, str) and tm.strip():
+            org_cfg["ticketMachine"] = tm.strip()
+        else:
+            org_cfg.pop("ticketMachine", None)
+        if org_cfg:
+            doc["org"] = org_cfg
+        elif "org" in doc:
+            doc.pop("org", None)
+
+    tmp = vault / f".secondbrain.json.{uuid.uuid4().hex}.tmp"
+    try:
+        tmp.write_text(json.dumps(doc, indent=2) + "\n")
+        os.replace(tmp, f)
+    finally:
+        if tmp.exists():
+            try:
+                tmp.unlink()
+            except OSError:
+                pass
+    return load_settings(vault)
+
+
+def cmd_config(args) -> int:
+    vault = find_vault(args.vault)
+    if args.action == "set":
+        try:
+            patch = json.load(sys.stdin)
+        except ValueError as e:
+            raise DockError(f"invalid JSON on stdin: {e}")
+        settings = save_settings(vault, patch)
+    else:
+        settings = load_settings(vault)
+    doc = {
+        "vault": str(vault),
+        "defaultRuntime": settings.get("defaultRuntime") or "",
+        "ticketMachine": settings.get("ticketMachine") or "",
+        "machines": available_machines(vault),
+        "terminal": settings.get("terminal") or "auto",
+        "open": settings.get("open") or "tab",
+        "runtimes": settings["runtimes"],
+        "agents": settings.get("agents") or {},
+    }
+    emit(args, doc, json.dumps(doc, indent=2))
+    return 0
+
+
 def cmd_roster(args) -> int:
     vault = find_vault(args.vault)
     view = roster_view(vault, load_settings(vault))
@@ -794,7 +991,7 @@ def main(argv: list[str] | None = None) -> int:
         settings = load_settings(vault)
         name = card["assignee"]
         info = agent_info(vault, settings, name)
-        runtime = ROSTER_RUNTIME[info["runtime"]]
+        runtime = pick_runtime(name, info, settings)
         context = (f"Board ticket {card['id']}. Work as {name} on this machine. "
                    "The worker manages the lease and records your final reply. "
                    "Start your final reply with BLOCKED if you cannot finish.")
@@ -816,6 +1013,14 @@ def main(argv: list[str] | None = None) -> int:
             command += ["-p", "Board request:\n" + task]
         elif runtime == "codex":
             command = [command[0], "exec", *command[1:-1], command[-1] + "\n" + task]
+        elif runtime == "agy":
+            # Replace interactive -i with headless -p for board runs.
+            idx = command.index("-i") if "-i" in command else -1
+            if idx != -1:
+                command[idx] = "-p"
+            if settings["runtimes"]["agy"].get("boardPermissionMode") == "bypassPermissions":
+                command.insert(1, "--dangerously-skip-permissions")
+            command[-1] += "\n" + task
         elif runtime == "zen":
             return subprocess.run(command, input=context + "\n" + task + "\n", text=True, env=env).returncode
         else:
@@ -834,6 +1039,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("agent")
     p.add_argument("--workspace", default=".")
     p.set_defaults(fn=cmd_voice)
+    p = sub.add_parser("config", help="read or update centralized Agent Dock & org settings in secondbrain.json")
+    p.add_argument("action", choices=("get", "set"), default="get", nargs="?")
+    common(p)
+    p.set_defaults(fn=cmd_config)
     p = sub.add_parser("roster", help="the agents and the runtimes found on this machine")
     common(p)
     p.set_defaults(fn=cmd_roster)
@@ -842,7 +1051,7 @@ def main(argv: list[str] | None = None) -> int:
         p = sub.add_parser(name, help=text)
         common(p)
         p.add_argument("agent")
-        p.add_argument("--runtime", default="claude", help="claude, codex, hermes, zen or agy (default claude)")
+        p.add_argument("--runtime", default=None, help="claude, codex, hermes, zen or agy (default: from secondbrain.json)")
         p.add_argument("--model", help="override the model for this run")
         p.add_argument("--provider", help="override the provider (Hermes, zen-agent; `ollama` means a local Ollama server)")
         p.add_argument("--base-url", help="override the provider's endpoint (Hermes, zen-agent)")

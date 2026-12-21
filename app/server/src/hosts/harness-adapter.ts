@@ -11,7 +11,7 @@ import { isSandboxAvailable, spawnSandboxed, type SandboxIsolation } from './os-
 
 const execFileAsync = promisify(execFile);
 
-export type HarnessRuntime = 'claude-code' | 'codex' | 'zen-agent' | 'hermes';
+export type HarnessRuntime = 'claude-code' | 'codex' | 'zen-agent' | 'hermes' | 'agy';
 
 export interface HarnessProbeResult {
   ok: boolean;
@@ -636,8 +636,108 @@ export class CodexAdapter implements HarnessAdapter {
   }
 }
 
+export class AntigravityAdapter implements HarnessAdapter {
+  readonly runtime = 'agy' as const;
+  private readonly defaultExecutable: string;
+
+  constructor(options: { executable?: string } = {}) {
+    this.defaultExecutable = options.executable ?? 'agy';
+  }
+
+  async probe(env: NodeJS.ProcessEnv = process.env): Promise<HarnessProbeResult> {
+    return probeBinary(this.defaultExecutable, env);
+  }
+
+  async launch(ctx: HarnessLaunchContext): Promise<LaunchedHarness> {
+    if (!ctx.model) throw new Error('The contract names no model; there is no default');
+    if (ctx.isolation === 'sandboxed-inference') throw new Error('sandboxed-inference is only supported for claude-code');
+    const home = ctx.env.HOME ?? homedir();
+    const executable = resolveExecutable(ctx.executable ?? this.defaultExecutable, home, ctx.env.PATH ?? process.env.PATH ?? '');
+    if (ctx.signal.aborted) throw new Error('Launch aborted');
+
+    const env = subscriptionEnv({
+      ...ctx.env,
+      HOME: home,
+      LANG: 'C.UTF-8',
+      PATH: `${dirname(executable)}:${ctx.env.PATH ?? TRUSTED_PATH}`,
+    });
+    applyAllowedAndAgentEnv(env, ctx.env, ctx);
+
+    const args: string[] = [
+      '-p', ctx.prompt,
+      '--model', ctx.model,
+      '--output-format', 'json',
+      ...(ctx.outputSchema ? ['--json-schema', JSON.stringify(ctx.outputSchema)] : []),
+      ...(ctx.isolation === 'trusted-worktree' ? ['--dangerously-skip-permissions'] : ['--sandbox', '--mode', 'accept-edits']),
+    ];
+
+    const { child, cleanup } = spawnHarnessProcess(executable, args, env, ctx, ctx.protectedPaths);
+    if (!child.pid) {
+      cleanup();
+      throw new Error('Antigravity did not start');
+    }
+
+    const timeoutMs = ctx.timeoutMs ?? 45 * 60_000;
+    let stdout = '';
+    let bytes = 0;
+    const kill = () => {
+      if (child.pid && child.exitCode === null) {
+        try { process.kill(-child.pid, 'SIGTERM'); } catch { /* exited */ }
+      }
+    };
+    const timer = setTimeout(kill, timeoutMs);
+    timer.unref();
+    ctx.signal.addEventListener('abort', kill, { once: true });
+
+    child.stdout!.on('data', (part: Buffer) => {
+      bytes += part.length;
+      if (bytes > 16_000_000) return kill();
+      stdout += part.toString('utf8');
+    });
+    child.stderr!.on('data', (part: Buffer) => {
+      for (const line of part.toString('utf8').split(/\r?\n/)) {
+        if (line.trim()) ctx.onLog(redactLog(line));
+      }
+    });
+
+    const nativeSession = `agy-${child.pid}-${Date.now()}`;
+    const done = new Promise<{ report: string; summary: string }>((resolveDone, rejectDone) => {
+      child.on('error', err => {
+        clearTimeout(timer);
+        ctx.signal.removeEventListener('abort', kill);
+        cleanup();
+        rejectDone(err);
+      });
+      child.on('close', code => {
+        clearTimeout(timer);
+        ctx.signal.removeEventListener('abort', kill);
+        cleanup();
+        if (ctx.signal.aborted || code !== 0) {
+          return rejectDone(new Error(`Antigravity exited ${code ?? 1}`));
+        }
+        const trimmed = stdout.trim();
+        if (!trimmed || Buffer.byteLength(trimmed) > 131072) {
+          return rejectDone(new Error('Antigravity produced no verifiable output'));
+        }
+        try {
+          const parsed = JSON.parse(trimmed) as { result?: unknown; text?: unknown; response?: unknown };
+          const text = typeof parsed.result === 'string' ? parsed.result
+            : typeof parsed.text === 'string' ? parsed.text
+            : typeof parsed.response === 'string' ? parsed.response
+            : trimmed;
+          resolveDone({ report: text.trim(), summary: 'Coding session finished' });
+        } catch {
+          resolveDone({ report: trimmed, summary: 'Coding session finished' });
+        }
+      });
+    });
+
+    return { pid: child.pid, nativeSession, done };
+  }
+}
+
 /**
- * Registry lookup for unified harness adapters (`claude-code`, `codex`).
+ * Registry lookup for unified harness adapters (`claude-code`, `codex`, `agy`).
  */
 export function getHarnessAdapter(runtime: string, options: { executable?: string } = {}): HarnessAdapter {
   switch (runtime) {
@@ -645,6 +745,8 @@ export function getHarnessAdapter(runtime: string, options: { executable?: strin
       return new ClaudeCodeAdapter(options);
     case 'codex':
       return new CodexAdapter(options);
+    case 'agy':
+      return new AntigravityAdapter(options);
     default:
       throw new Error(`Unsupported harness runtime: ${runtime}`);
   }

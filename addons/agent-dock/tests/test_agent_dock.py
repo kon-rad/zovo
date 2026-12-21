@@ -379,7 +379,7 @@ def test_settings_ignore_unknown_runtimes_and_keep_defaults(vault):
         "claude": {"model": "opus"}, "mystery": {"command": "rm"}}}}))
     s = dock.load_settings(vault)
     assert s["terminal"] == "terminal" and dock.pick_terminal(s) == "terminal"
-    assert s["runtimes"]["claude"] == {"command": "claude", "model": "opus", "tools": "full", "choices": []}
+    assert s["runtimes"]["claude"] == {"enabled": True, "command": "claude", "model": "opus", "tools": "full", "choices": []}
     assert "mystery" not in s["runtimes"]
 
 
@@ -495,4 +495,70 @@ def test_board_launch_uses_roster_and_passes_task_as_data(vault, fake_bin, monke
             assert "owner" in argv[-1] and "Use the revised brief" in argv[-1]
             assert "2030-01-01T00:00:00Z" in argv[-1]
         assert "secondbrain board show t_12345678 --json" in argv[-1]
+        assert run.call_args.kwargs["env"]["ORG_AGENT"] == "bo"
+
+
+def test_config_save_and_disabled_harnesses_and_per_agent_overrides(vault, fake_bin):
+    (vault / "secondbrain.json").write_text(json.dumps({
+        "goalsFile": "CURRENT/goals.md",
+        "org": {"avatars": {"dir": ".agents/org/avatars"}},
+    }))
+    saved = dock.save_settings(vault, {
+        "defaultRuntime": "agy",
+        "ticketMachine": "workstation-1",
+        "terminal": "ghostty",
+        "open": "tab",
+        "runtimes": {
+            "claude": {"enabled": False, "model": "sonnet"},
+            "agy": {"enabled": True, "model": "gemini-4-hydrogen-low"},
+        },
+        "agents": {
+            "ada": {"runtime": "codex", "model": "example-codex-model"},
+        },
+    })
+    raw = json.loads((vault / "secondbrain.json").read_text())
+    # Unrelated vault sections are preserved untouched.
+    assert raw["goalsFile"] == "CURRENT/goals.md"
+    assert raw["org"]["avatars"]["dir"] == ".agents/org/avatars"
+    assert raw["org"]["ticketMachine"] == "workstation-1"
+    assert raw["agentDock"]["defaultRuntime"] == "agy"
+    assert raw["agentDock"]["runtimes"]["claude"]["enabled"] is False
+
+    view = dock.roster_view(vault, saved)
+    by_rt = {r["id"]: r for r in view["runtimes"]}
+    assert by_rt["claude"]["enabled"] is False
+    assert by_rt["agy"]["enabled"] is True
+    assert view["default_runtime"] == "agy"
+    assert view["ticket_machine"] == "workstation-1"
+
+    by_agent = {a["name"]: a for a in view["agents"]}
+    assert by_agent["ada"]["effective_runtime"] == "codex"
+    assert by_agent["ada"]["effective_model"] == "example-codex-model"
+    assert by_agent["bo"]["effective_runtime"] == "agy"
+    assert by_agent["bo"]["effective_model"] == "gemini-4-hydrogen-low"
+
+
+def test_board_launch_uses_default_agy_runtime(vault, fake_bin, monkeypatch):
+    import io
+    from unittest.mock import patch
+    (vault / "secondbrain.json").write_text(json.dumps({
+        "agentDock": {
+            "defaultRuntime": "agy",
+            "runtimes": {
+                "claude": {"enabled": False},
+                "agy": {"enabled": True, "model": "gemini-4-hydrogen-low"},
+            },
+        }
+    }))
+    card = {"id": "t_12345678", "assignee": "bo", "title": "Check status", "body": "Verify build"}
+    monkeypatch.chdir(vault)
+    monkeypatch.setattr(dock.sys, "argv", ["agent-dock", "board-run"])
+    monkeypatch.setattr(dock.sys, "stdin", io.StringIO(json.dumps(card)))
+    with patch.object(dock.subprocess, "run") as run:
+        run.return_value.returncode = 0
+        assert dock.main() == 0
+        argv = run.call_args.args[0]
+        assert "-p" in argv and "-i" not in argv
+        assert "--model" in argv and "gemini-4-hydrogen-low" in argv
+        assert "Check status" in argv[-1]
         assert run.call_args.kwargs["env"]["ORG_AGENT"] == "bo"
