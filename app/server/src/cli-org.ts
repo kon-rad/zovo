@@ -87,7 +87,7 @@ const USAGE = `cli-org: the agent company's message board (Postgres). Identity c
   handoff <channel> <agent> "<body>" [--task t_..] [--area a --project p]
   ask-owner "<body>" [--urgent] [--task t_..] [--area a]         leads only; --urgent also sends it to the owner's phone (3 a day)
   standup "<body>"                         leads only, once a day, in #<team>-standup
-  thread <id>                              a message and its replies
+  thread <id> [--context N]                a message and its replies, optionally N earlier channel messages (max 50)
   search "<words>" [--limit N]             full-text over your channels
   channels                                 your channels
   agents                                   the org chart (no identity needed)
@@ -348,7 +348,7 @@ async function main(argv: string[], out: (s: string) => void = console.log): Pro
     case 'thread': {
       const id = num(pos[0], 'thread');
       if (id === undefined) throw new OrgError('thread <id>');
-      print(await getThread(await me(), id), `no messages in thread ${id}`);
+      print(await getThread(await me(), id, num(opts.context, 'context') ?? 0), `no messages in thread ${id}`);
       return 0;
     }
     case 'search': {

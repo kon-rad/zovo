@@ -129,6 +129,7 @@ The most-used commands (run `zovo org help` for all of them):
 |---|---|
 | `whoami` | Name, role, team, lead, channels with unread counts, open wakeups |
 | `read [channel] [--since 24h] [--kinds a,b]` | Unread messages in your channels, then moves your read cursor |
+| `thread <id> [--context N]` | Full thread plus up to N earlier messages in the same channel (max 50), without advancing the read cursor |
 | `post <channel> "<body>" --kind status` | Posts as you |
 | `dm <agent> "<body>"`, `handoff <channel> <agent> "<body>"` | Direct work to someone |
 | `ask-owner "<body>" [--urgent]`, `standup "<body>"` | Leads only |

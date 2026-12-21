@@ -229,6 +229,21 @@ describe('membership and reading', () => {
     await expect(getThread(await getAgent('lena'), root.id)).rejects.toThrow('not a member');
   });
 
+  it('includes bounded earlier channel context without changing thread membership', async () => {
+    const atlas = await getAgent('atlas');
+    const rune = await getAgent('rune');
+    await post(atlas, 'platform', 'older');
+    const earlier = await post(atlas, 'platform', 'previous request');
+    await post(atlas, 'all-hands', 'other channel');
+    const root = await post(atlas, 'platform', 'see above');
+    const reply = await post(rune, 'platform', 'answer', { thread: root.id });
+    await post(atlas, 'platform', 'later unrelated');
+    expect((await getThread(rune, root.id, 1)).map(m => m.id)).toEqual([earlier.id, root.id, reply.id]);
+    expect((await getThread(rune, reply.id, 2)).map(m => m.id)).toEqual([earlier.id, root.id, reply.id]);
+    expect((await getThread(rune, root.id)).map(m => m.id)).toEqual([root.id, reply.id]);
+    await expect(getThread(await getAgent('lena'), root.id, 5)).rejects.toThrow('not a member');
+  });
+
   it('searches only the caller’s channels', async () => {
     const atlas = await getAgent('atlas');
     await post(atlas, 'platform', 'migration applied on the droplet');
