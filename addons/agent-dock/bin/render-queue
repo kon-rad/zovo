@@ -1,0 +1,322 @@
+#!/usr/bin/env python3
+"""Local, single-slot render spool for trusted users of this Mac."""
+import argparse
+import datetime as dt
+import fcntl
+import hashlib
+import json
+import math
+import os
+from pathlib import Path
+import re
+import shutil
+import signal
+import sqlite3
+import subprocess as sp
+import sys
+import time
+import urllib.request
+import uuid
+
+ROOT = Path.home() / "Library/Application Support/AgentDock/Renders"
+EXAMPLE = dict(title="Sample", owner="artist", handoff="Review output", memory_gb=1,
+               disk_gb=1, idle_minutes=5, after=None, inputs=[], output="sample.txt",
+               argv=[sys.executable, "-c", "import pathlib,sys; pathlib.Path(sys.argv[1]).write_text('Ready')", "{output}"])
+FIELDS = set(EXAMPLE) | {"timeout_minutes", "comfy_start"}
+GIB = 1024**3
+
+
+def require(ok, reason):
+    if not ok:
+        raise ValueError(reason)
+
+
+def digest(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def prepare(item):
+    require(isinstance(item, dict) and not set(item) - FIELDS, "unknown fields, see example")
+    for key in ("title", "owner", "handoff", "output"):
+        require(isinstance(item.get(key), str) and item[key].strip(), "missing " + key)
+    name = item["output"]
+    require(Path(name).name == name and name not in ("..", "run.log"), "output must be a filename")
+    argv = item.get("argv")
+    require(isinstance(argv, list) and argv and all(isinstance(x, str) and "\0" not in x for x in argv),
+            "argv must be a command array")
+    binary = shutil.which(argv[0])
+    require(binary, "missing executable " + argv[0])
+    argv[0] = os.path.abspath(binary)
+    comfy = Path(binary).name in ("qwen-gen", "wan-gen")
+    require(comfy or any("{output}" in x for x in argv), "include {output} in argv")
+    if comfy:
+        require(not any(x.startswith("--server") for x in argv), "only the local ComfyUI server is monitored")
+    if "comfy_start" in item:
+        start = Path(item["comfy_start"])
+        require(comfy and start.is_absolute() and os.access(start, os.X_OK), "invalid ComfyUI startup script")
+    item.setdefault("idle_minutes", 5)
+    item.setdefault("timeout_minutes", 180)
+    for k in ("memory_gb", "disk_gb", "idle_minutes", "timeout_minutes"):
+        x = item.get(k)
+        require(type(x) in (float, int) and math.isfinite(x) and (x > 0 or k == "idle_minutes" and x == 0),
+                "invalid " + k)
+    when = dt.datetime.fromisoformat(item["after"]) if item.get("after") else dt.datetime.now().astimezone()
+    require(when.tzinfo, "after needs a UTC offset")
+    item["after"] = when.isoformat(timespec="seconds")
+    files = item.get("inputs")
+    require(isinstance(files, list), "declare inputs (empty array for none)")
+    hashes = {}
+    for file in files:
+        path = Path(file)
+        require(path.is_absolute() and path.is_file(), "missing absolute input " + file)
+        hashes[file] = digest(path)
+    for i, arg in enumerate(argv):
+        if arg == "--ref" and comfy:
+            require(i + 1 < len(argv) and argv[i + 1] in hashes, "declare each reference in inputs")
+    return (uuid.uuid4().hex[:12], when.timestamp(), json.dumps(item), json.dumps(hashes))
+
+
+def read(*args):
+    return sp.check_output(args, text=True, timeout=10)
+
+
+def number(pattern, text):
+    match = re.search(pattern, text)
+    require(match, "missing system metric " + pattern)
+    return int(match[1])
+
+
+def pressure(reserve=0):
+    if shutil.disk_usage(ROOT).free < (20 + reserve) * GIB:
+        return "Keep 20 GiB disk free beyond job estimate"
+    stats = read("/usr/bin/vm_stat")
+    page = number(r"page size of (\d+)", stats)
+    compressed = number(r"occupied by compressor:\s+(\d+)", stats) * page
+    total = int(read("/usr/sbin/sysctl", "-n", "hw.memsize"))
+    if compressed >= min(24 * GIB, total * .375):
+        return "High compressed memory"
+    if int(read("/usr/sbin/sysctl", "-n", "kern.memorystatus_vm_pressure_level")) != 1:
+        return "Memory pressure warning"
+
+
+def available(job, reserve=False):
+    issue = pressure(job["disk_gb"])
+    if issue:
+        return issue
+    idle = number(r'"HIDIdleTime"\s*=\s*(\d+)', read("/usr/sbin/ioreg", "-c", "IOHIDSystem", "-d", "1", "-r"))
+    if idle < job["idle_minutes"] * 60e9:
+        return "Waiting for user inactivity"
+    for _ in range(2):
+        gpu = read("/usr/sbin/ioreg", "-r", "-c", "IOAccelerator", "-d", "1")
+        if number(r'"Device Utilization %"\s*=\s*(\d+)', gpu) >= 20:
+            return "GPU busy (20% or higher)"
+        time.sleep(1)
+    tool = Path(job["argv"][0]).name
+    guard = shutil.which("m1-mem")
+    if guard:
+        args = [guard, "check", "--tool", tool, "--need-gb", str(job["memory_gb"])]
+        if reserve and tool not in ("ace-step", "qwen-gen", "wan-gen", "faceswap"):
+            args.append("--reserve")
+        check = sp.run(args,
+                       capture_output=True, text=True, timeout=20)
+        if check.returncode or "m1-mem: ok" not in check.stderr:
+            return "Memory budget refused or unavailable"
+    else:
+        free = number(r"free percentage:\s*(\d+)", read("/usr/bin/memory_pressure", "-Q"))
+        if int(read("/usr/sbin/sysctl", "-n", "hw.memsize")) * free / 100 < (job["memory_gb"] + 6) * GIB:
+            return "Insufficient memory headroom"
+
+
+def comfy_idle():
+    try:
+        with urllib.request.urlopen("http://127.0.0.1:8188/queue", timeout=3) as response:
+            data = json.load(response)
+        return not data["queue_running"] and not data["queue_pending"]
+    except OSError:
+        return None
+
+
+def stop(proc):
+    if proc and proc.poll() is None:
+        try:
+            os.killpg(proc.pid, signal.SIGTERM)
+            proc.wait(timeout=8)
+        except sp.TimeoutExpired:
+            os.killpg(proc.pid, signal.SIGKILL)
+            proc.wait()
+        except ProcessLookupError:
+            pass
+
+
+def execute(job, directory, lock):
+    output = directory / job["output"]
+    log = directory / "run.log"
+    cmd = [arg.replace("{output}", str(output)) for arg in job["argv"]]
+    comfy = Path(cmd[0]).name in ("qwen-gen", "wan-gen")
+    server = process = None
+    deadline = time.monotonic() + job["timeout_minutes"] * 60
+    with log.open("xb") as stream:
+        def launch(args):
+            return sp.Popen(args, cwd=directory, start_new_session=True, pass_fds=(lock.fileno(),),
+                            stdin=sp.DEVNULL, stdout=stream, stderr=sp.STDOUT)
+        try:
+            if comfy and comfy_idle() is None:
+                server = launch([job["comfy_start"]])
+                for _ in range(90):
+                    require(server.poll() is None, "ComfyUI startup failed")
+                    if comfy_idle():
+                        break
+                    time.sleep(1)
+                require(comfy_idle(), "ComfyUI unavailable")
+            process = launch(cmd)
+            while process.poll() is None:
+                require(time.monotonic() < deadline, "timeout")
+                problem = pressure()
+                require(not problem, problem)
+                time.sleep(3)
+            require(process.returncode == 0, f"exit {process.returncode}, see run.log")
+            if comfy:
+                with log.open("rb") as tail:
+                    tail.seek(max(0, log.stat().st_size - 65536))
+                    paths = [Path(s) for s in tail.read().decode(errors="replace").splitlines() if s.startswith("/")]
+                require(paths and paths[-1].is_file(), "missing ComfyUI output")
+                shutil.copyfile(paths[-1], output)
+            require(output.is_file() and output.stat().st_size, "missing or empty output")
+        finally:
+            stop(process)
+            stop(server)
+
+
+def tick(db):
+    with (ROOT / "slot").open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return
+        db.execute("UPDATE jobs SET state='interrupted',reason='Inspect partial files before resubmitting' WHERE state='running'")
+        cooldown = ROOT / "cooldown"
+        if cooldown.exists() and time.time() - cooldown.stat().st_mtime < 600:
+            return
+        rows = db.execute("SELECT * FROM jobs WHERE state='queued' AND due<=? ORDER BY due,rowid",
+                          (time.time(),)).fetchall()
+        for row in rows:
+            key = row["id"]
+            job = json.loads(row["spec"])
+            try:
+                reason = available(job)
+                backend = comfy_idle() if not reason else True
+                if backend is False:
+                    reason = "ComfyUI busy"
+                if backend is None and Path(job["argv"][0]).name in ("qwen-gen", "wan-gen") and not job.get("comfy_start"):
+                    reason = "Start ComfyUI or supply comfy_start"
+            except Exception as exc:
+                reason = str(exc)
+            if reason:
+                db.execute("UPDATE jobs SET reason=? WHERE id=? AND state='queued'", (reason, key))
+                if reason.startswith(("Memory budget", "High compressed", "Memory pressure")):
+                    cooldown.touch()
+                    db.execute("UPDATE jobs SET reason=? WHERE state='queued' AND due<=?",
+                               (reason + " (10 minute cooldown)", time.time()))
+                    return
+                if reason.startswith(("GPU busy", "Keep 20", "ComfyUI busy")):
+                    db.execute("UPDATE jobs SET reason=? WHERE state='queued' AND due<=?", (reason, time.time()))
+                    return
+                continue
+            if not db.execute("UPDATE jobs SET state='running',reason='Checking inputs' WHERE id=? AND state='queued'",
+                              (key,)).rowcount:
+                continue
+            directory = ROOT / key
+            try:
+                for name, expected in json.loads(row["hashes"]).items():
+                    require(digest(Path(name)) == expected, "changed input " + name)
+                reason = available(job, reserve=True)
+                if reason:
+                    db.execute("UPDATE jobs SET state='queued',reason=? WHERE id=?", (reason, key))
+                    return
+                directory.mkdir()
+                db.execute("UPDATE jobs SET reason='' WHERE id=?", (key,))
+                execute(job, directory, lock)
+                state, reason = "done", ""
+            except Exception as exc:
+                state, reason = "failed", str(exc)
+                if "memory" in reason.lower():
+                    cooldown.touch()
+            db.execute("UPDATE jobs SET state=?,reason=?,finished=? WHERE id=?",
+                       (state, reason, dt.datetime.now().astimezone().isoformat(timespec="seconds"), key))
+            return
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest="action", required=True)
+    sub.add_parser("example", help="print a complete batch template")
+    for name in ("submit", "check"):
+        sub.add_parser(name, help="validate a JSON batch" + (" and enqueue" if name == "submit" else "")).add_argument("manifest", type=Path)
+    sub.add_parser("list", help="schedule and history").add_argument("--json", action="store_true")
+    for name in ("show", "cancel", "log"):
+        sub.add_parser(name).add_argument("id")
+    sub.add_parser("tick", help="run at most one eligible job")
+    args = parser.parse_args()
+    if args.action == "example":
+        print(json.dumps([EXAMPLE], indent=2))
+        return
+    os.umask(0o077)
+    ROOT.mkdir(parents=True, exist_ok=True)
+    db = sqlite3.connect(ROOT / "jobs.sqlite", timeout=10, isolation_level=None)
+    db.row_factory = sqlite3.Row
+    db.execute("""CREATE TABLE IF NOT EXISTS jobs(
+        id TEXT PRIMARY KEY, due REAL, spec TEXT, hashes TEXT,
+        state TEXT DEFAULT 'queued', reason TEXT DEFAULT '', finished TEXT)""")
+    if args.action in ("submit", "check"):
+        batch = json.loads(args.manifest.read_text())
+        require(isinstance(batch, list) and batch, "expected nonempty JSON array")
+        rows = [prepare(item) for item in batch]
+        if args.action == "check":
+            print(f"{len(rows)} valid job(s)")
+            return
+        db.execute("BEGIN IMMEDIATE")
+        db.executemany("INSERT INTO jobs(id,due,spec,hashes) VALUES (?,?,?,?)", rows)
+        db.commit()
+        for key, *_ in rows:
+            print(key)
+    elif args.action == "tick":
+        tick(db)
+    elif args.action == "cancel":
+        require(db.execute("UPDATE jobs SET state='cancelled',reason='' WHERE id=? AND state='queued'",
+                           (args.id,)).rowcount, "no queued job with that ID")
+    else:
+        rows = []
+        for row in db.execute("""SELECT * FROM jobs ORDER BY CASE state WHEN 'running' THEN 0
+                              WHEN 'queued' THEN 1 ELSE 2 END,
+                              CASE WHEN state='queued' THEN due ELSE -due END,rowid"""):
+            key = row["id"]
+            if args.action != "list" and key != args.id:
+                continue
+            directory = ROOT / key
+            if args.action == "log":
+                with (directory / "run.log").open("rb") as stream:
+                    stream.seek(max(0, stream.seek(0, 2) - 65536))
+                    sys.stdout.buffer.write(stream.read())
+                return
+            item = json.loads(row["spec"])
+            item.update(id=key, state=row["state"], reason=row["reason"], finished=row["finished"],
+                        directory=str(directory), artifact=str(directory / item["output"]))
+            rows.append(item)
+        if args.action == "show":
+            require(rows, "unknown job")
+            print(json.dumps(rows[0], indent=2))
+        elif args.action == "log":
+            raise ValueError("unknown job")
+        elif args.json:
+            print(json.dumps(rows))
+        else:
+            for j in rows:
+                print(j["id"], j["state"], j["after"], j["owner"], j["title"], j["reason"] or j["artifact"])
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (ValueError, OSError, TypeError, sqlite3.Error) as exc:
+        sys.exit(str(exc))

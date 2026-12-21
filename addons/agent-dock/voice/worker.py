@@ -7,7 +7,6 @@ import contextlib
 import json
 import platform
 import os
-from cli_voice import CLIHarness
 from pathlib import Path
 import runpy
 import socket
@@ -20,6 +19,7 @@ import wave
 
 sys.dont_write_bytecode = True
 
+from cli_voice import CLIHarness
 from codex_voice import Codex, parameters
 from speech import Endpoint, candidates, decode_pcm, probe
 

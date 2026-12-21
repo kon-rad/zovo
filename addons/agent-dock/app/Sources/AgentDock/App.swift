@@ -55,6 +55,7 @@ enum Pane: String, CaseIterable, Identifiable {
     case agents = "Agents"
     case running = "Running"
     case history = "History"
+    case renders = "Renders"
     case settings = "Settings"
     var id: String { rawValue }
 }
@@ -80,6 +81,7 @@ struct ContentView: View {
             case .agents: AgentsView(search: search)
             case .running: RunningView()
             case .history: HistoryView(search: search)
+            case .renders: RendersView(search: search)
             case .settings: SettingsView()
             }
         }
@@ -92,7 +94,7 @@ struct ContentView: View {
                     }
                 }
                 .pickerStyle(.segmented)
-                .frame(width: 410)
+                .frame(width: 510)
             }
         }
         .searchable(text: $search, prompt: store.pane == .history ? "Agent, model, ticket" : "Agent, role, team")

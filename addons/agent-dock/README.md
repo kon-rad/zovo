@@ -272,3 +272,61 @@ A machine polls with its pairing credential. The board leases a ready card only 
 Keep compiled persona text common to all modes. Interactive sessions work with the owner. A board worker owns its lease and final response. Forum callers pass the reply instructions via the forum argument and handle delivery themselves.
 
 For scheduled tickets a trusted vault may provide a local validator at `.agents/cc-cron/validate_input.py`. It receives only title and body as JSON on stdin, with no shell interpolation. Exit zero to continue. On failure print a short public reason only. Agent Dock blocks before model startup on failure, timeout or a missing validator for a ticket marked `Input-Receipt:`. The validator runs as the worker and must be reviewed as executable code.
+
+## Renders
+
+On an Apple silicon Mac with Python 3.11+, run
+`python3 addons/agent-dock/bin/install-render-queue` and put `~/.local/bin` on PATH.
+Install the app as above. The user LaunchAgent checks once a minute while logged
+in, including when Agent Dock and the submitting terminal are closed. Sleep
+delays jobs. Reinstall the CLI after upgrades.
+
+    render-queue example > /tmp/batch.json
+    render-queue check /tmp/batch.json
+    render-queue submit /tmp/batch.json
+    render-queue list
+    render-queue show ID
+    render-queue log ID
+    render-queue cancel ID
+
+Edit the example before submitting. Submit once and save the returned IDs in
+the task handoff. The batch is a JSON array, with one object per independent
+job. Example for a local image CLI that prints an absolute output path:
+
+```json
+[{
+  "title": "Cover draft", "owner": "artist", "handoff": "Review composition",
+  "after": "2027-01-02T01:00:00+08:00", "idle_minutes": 5,
+  "memory_gb": 24, "disk_gb": 4, "timeout_minutes": 180,
+  "inputs": [], "output": "cover.png",
+  "argv": ["qwen-gen", "A cedar tree in snow", "--turbo", "-W", "768", "-H", "768"]
+}]
+```
+
+For qwen-gen and wan-gen supply an absolute executable `comfy_start` path to
+start a local server on demand, or have it running on localhost port 8188.
+Only a server started for the job is stopped. Other tools must write a
+nonempty file using the literal `{output}` argument placeholder. Use absolute
+paths for dependencies and declare every input file in `inputs`. The worker
+checks SHA-256 before execution. Keep inputs and installed models available.
+Validation checks command availability and declared files, not model
+compatibility. Commands run without a shell, from the private job directory,
+with a login agent environment. Use only trusted foreground commands.
+Never put credentials in arguments or logs. This is local code execution as
+the logged-in user. Do not accept unreviewed manifests from remote sources.
+
+Omit after for the next available slot. Set idle_minutes to zero to permit
+work during interactive use. Jobs run one at a time, earliest eligible first.
+The worker samples GPU load twice below 20%, requires normal memory pressure,
+checks a compressed memory ceiling and keeps 20 GiB beyond the disk estimate.
+It uses m1-mem when installed. A memory refusal delays work ten minutes.
+Pressure, low disk and timeouts can stop the running command. External jobs
+are not controlled. No automatic retries after a crash. Inspect partial
+files before resubmitting. Cancellation is for queued jobs only.
+
+Agent Dock → Renders shows the schedule, requirements, wait reasons and
+handoff. Show output reveals the file in Finder. CLI list --json and show
+include absolute artifact paths. Log prints the last 64 KiB. Jobs, outputs
+and logs remain in ~/Library/Application Support/AgentDock/Renders until
+manually archived or removed. Only share IDs with agents on the same Mac
+and user account.
