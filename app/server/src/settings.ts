@@ -284,6 +284,45 @@ const TelegramBot = z.object({
 });
 const Telegram = z.object({ bots: z.array(TelegramBot).default([]) }).prefault({});
 
+const AgentDockChoice = z.object({
+  label: z.string().min(1).optional(),
+  provider: z.string().optional(),
+  model: z.string().min(1),
+  baseUrl: z.string().optional(),
+  auth: z.enum(['local', 'api-key', 'subscription']).optional(),
+});
+
+const AgentDockRuntime = z.object({
+  enabled: z.boolean().optional(),
+  command: z.string().min(1).optional(),
+  model: z.string().optional(),
+  provider: z.string().optional(),
+  baseUrl: z.string().optional(),
+  tools: z.enum(['full', 'roster']).optional(),
+  boardPermissionMode: z.enum(['default', 'bypassPermissions']).optional(),
+  choices: z.array(AgentDockChoice).optional(),
+});
+
+const AgentDockAgentOverride = z.object({
+  runtime: z.enum(['claude', 'codex', 'hermes', 'zen', 'agy']).optional(),
+  model: z.string().optional(),
+  provider: z.string().optional(),
+  baseUrl: z.string().optional(),
+  machine: z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/).optional(),
+});
+
+/** Centralized Agent Dock & local agent-launch defaults (enabled harnesses, default harness/model, per-agent overrides). */
+const AgentDock = z
+  .object({
+    terminal: z.enum(['auto', 'ghostty', 'terminal']).optional(),
+    open: z.enum(['tab', 'window']).optional(),
+    roster: z.string().min(1).optional(),
+    defaultRuntime: z.enum(['claude', 'codex', 'hermes', 'zen', 'agy']).optional(),
+    runtimes: z.record(z.string(), AgentDockRuntime).default({}),
+    agents: z.record(z.string(), AgentDockAgentOverride).default({}),
+  })
+  .prefault({});
+
 /** The org module's portraits (docs/org-yaml.md "Avatars"): where `cli-org avatar generate` writes and what every image shares. */
 const OrgSettings = z
   .object({
@@ -406,6 +445,7 @@ const Settings = z.object({
   chat: Chat,
   telegram: Telegram,
   org: OrgSettings,
+  agentDock: AgentDock,
   memory: Memory,
   summaries: Summaries,
   classify: Classify,
@@ -542,6 +582,7 @@ const Settings = z.object({
 });
 
 export type SecondBrainSettings = z.infer<typeof Settings>;
+export type AgentDockSettings = SecondBrainSettings['agentDock'];
 export type ServerSettings = SecondBrainSettings['server'];
 export type GardenSettings = SecondBrainSettings['garden'];
 export type WarehouseSettings = SecondBrainSettings['warehouse'];

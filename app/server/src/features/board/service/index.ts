@@ -27,7 +27,7 @@ const HOST = /^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$/;
 export const OUTCOMES = ['done', 'blocked', 'partial', 'budget'] as const;
 export type Outcome = (typeof OUTCOMES)[number];
 /** Runtimes that claim and run cards. `human` and `session` are not lanes: nothing wakes them. */
-export const LANE_RUNTIMES = ['claude-code', 'hermes', 'codex', 'zen-agent'] as const;
+export const LANE_RUNTIMES = ['claude-code', 'hermes', 'codex', 'zen-agent', 'agy'] as const;
 
 export interface Board {
   slug: string;

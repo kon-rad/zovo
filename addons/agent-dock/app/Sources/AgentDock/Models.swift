@@ -9,6 +9,11 @@ struct Roster: Codable {
     let agents: [Agent]
     let runtimes: [Runtime]
     let terminal: String
+    let terminal_setting: String?
+    let open_setting: String?
+    let default_runtime: String?
+    let ticket_machine: String?
+    let machines: [String]?
 }
 
 struct Agent: Codable, Identifiable, Hashable {
@@ -20,6 +25,10 @@ struct Agent: Codable, Identifiable, Hashable {
     let avatar: String?
     let runtime: String
     let model: String
+    let override_runtime: String?
+    let override_model: String?
+    let effective_runtime: String?
+    let effective_model: String?
     var id: String { name }
     var displayName: String { name.prefix(1).uppercased() + name.dropFirst() }
 }
@@ -45,10 +54,13 @@ struct Choice: Codable, Identifiable, Hashable {
 struct Runtime: Codable, Identifiable, Hashable {
     let id: String
     let label: String
+    let enabled: Bool?
     let installed: Bool
+    let command: String?
     let model: String
     let provider: String
     let choices: [Choice]
+    var isEnabled: Bool { enabled ?? true }
     var groups: [(name: String, choices: [Choice])] {
         var order: [String] = []
         var byGroup: [String: [Choice]] = [:]
@@ -59,6 +71,33 @@ struct Runtime: Codable, Identifiable, Hashable {
         return order.map { ($0, byGroup[$0]!) }
     }
     var short: String { id.prefix(1).uppercased() + id.dropFirst() }
+}
+
+struct DockRuntimePatch: Codable {
+    var enabled: Bool
+    var model: String
+    var provider: String
+    var command: String
+}
+
+struct DockAgentOverridePatch: Codable {
+    var runtime: String?
+    var model: String?
+}
+
+struct DockConfigPatch: Codable {
+    var defaultRuntime: String
+    var ticketMachine: String
+    var terminal: String
+    var open: String
+    var runtimes: [String: DockRuntimePatch]
+    var agents: [String: DockAgentOverridePatch]
+}
+
+struct DockConfigSaved: Codable {
+    let vault: String
+    let defaultRuntime: String
+    let ticketMachine: String
 }
 
 struct Run: Codable, Identifiable {

@@ -22,7 +22,7 @@ export const SkillNameSchema = z.string().regex(/^[a-z0-9][a-z0-9._-]{0,63}$/);
 export const SkillIdSchema = z.string().min(3).max(200);
 export const DigestSchema = z.string().regex(/^sha256:[0-9a-f]{64}$/);
 export const AgentNameSchema = z.string().regex(/^[a-z0-9][a-z0-9-]{0,31}$/);
-export const RuntimeSchema = z.enum(['zen-agent', 'claude-code', 'hermes', 'codex']);
+export const RuntimeSchema = z.enum(['zen-agent', 'claude-code', 'hermes', 'codex', 'agy']);
 export type SkillRuntime = z.infer<typeof RuntimeSchema>;
 
 export const SkillMetadataSchema = z.object({

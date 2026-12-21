@@ -14,7 +14,7 @@ enum DockCLI {
         return Bundle.main.resourceURL?.appendingPathComponent("agent-dock").path ?? "agent-dock"
     }
 
-    static func call<T: Decodable>(_ type: T.Type, _ args: [String]) throws -> T {
+    static func call<T: Decodable>(_ type: T.Type, _ args: [String], stdin: Data? = nil) throws -> T {
         let p = Process()
         p.executableURL = URL(fileURLWithPath: path)
         p.arguments = args + ["--json"]
@@ -22,7 +22,15 @@ enum DockCLI {
         let err = Pipe()
         p.standardOutput = out
         p.standardError = err
-        try p.run()
+        if let stdin {
+            let inp = Pipe()
+            p.standardInput = inp
+            try p.run()
+            inp.fileHandleForWriting.write(stdin)
+            inp.fileHandleForWriting.closeFile()
+        } else {
+            try p.run()
+        }
         let data = out.fileHandleForReading.readDataToEndOfFile()
         let errData = err.fileHandleForReading.readDataToEndOfFile()
         p.waitUntilExit()
@@ -124,6 +132,36 @@ final class Store: ObservableObject {
             await MainActor.run {
                 if let snap { self.snapshot = snap }
                 if let hist { self.history = hist.runs }
+            }
+        }
+    }
+
+    func saveConfig(_ patch: DockConfigPatch, completion: @escaping (Result<Void, Error>) -> Void) {
+        guard !vault.isEmpty else {
+            completion(.failure(DockCLI.Failed(message: "No vault chosen.")))
+            return
+        }
+        let v = vault
+        Task.detached {
+            do {
+                let data = try JSONEncoder().encode(patch)
+                _ = try DockCLI.call(DockConfigSaved.self, ["config", "set", "--vault", v], stdin: data)
+                let updated = try DockCLI.call(Roster.self, ["roster", "--vault", v])
+                await MainActor.run {
+                    self.roster = updated
+                    self.problem = nil
+                    self.notice = "Saved settings to secondbrain.json"
+                    completion(.success(()))
+                }
+                try? await Task.sleep(nanoseconds: 2_500_000_000)
+                await MainActor.run {
+                    if self.notice == "Saved settings to secondbrain.json" { self.notice = nil }
+                }
+            } catch {
+                await MainActor.run {
+                    self.problem = error.localizedDescription
+                    completion(.failure(error))
+                }
             }
         }
     }

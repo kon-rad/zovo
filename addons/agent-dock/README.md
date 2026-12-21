@@ -12,9 +12,10 @@ A small macOS app, and the CLI under it, for talking to your org's agents in a t
 
 ## What it does
 
-- **Agents.** One card per agent in the roster, grouped by team, leads first: avatar, name, role, team, and one button per harness (Claude Code, Codex, Hermes, zen-agent, Antigravity `agy`). A harness with more than one model to offer has an arrow beside its button: the button starts the default, the arrow lists every provider and model. A harness that is not installed is greyed out. Clicking the avatar uses the first installed harness. A green dot marks an agent that is running here now.
+- **Agents.** One card per agent in the roster, grouped by team, leads first: avatar, name, role, team, and one button per enabled harness (Claude Code, Codex, Hermes, zen-agent, Antigravity `agy`). Disabled harnesses are hidden. A harness with more than one model to offer has an arrow beside its button: the button starts the default, the arrow lists every provider and model. A harness that is not installed is greyed out. Clicking the avatar uses the agent's effective default harness. A green dot marks an agent that is running here now.
 - **Running.** Every agent process on this machine: the ones opened here, and any `claude`, `codex`, `hermes`, `zen-agent` or `agy` started elsewhere (a card runner, a dispatcher, your own terminal). Each row has the agent, harness, mode (interactive, headless or service), provider, model, board card and folder. Models an Ollama server holds in memory are listed underneath.
 - **History.** Past runs, newest first, with how long each took. Search by agent, model or card.
+- **Settings.** Enable or disable harnesses, pick the global default harness and default environment (`org.ticketMachine`), configure each harness's default model, and set per-agent harness or model overrides. Writes directly to the vault's `secondbrain.json` so Agent Dock, board tickets, and Zovo Web `/config` share the same configuration.
 
 The app holds no rules of its own. Everything it shows is the JSON that `agent-dock --json` prints, so the CLI is the whole feature and the app is a window on it.
 
@@ -144,10 +145,13 @@ Optional, in the vault's `secondbrain.json`:
 | `terminal` | `auto` | `ghostty`, `terminal` (Terminal.app) or `auto`: Ghostty when it is installed |
 | `open` | `tab` | `tab` or `window`, for Ghostty |
 | `roster` | `.agents/org/org-agents.json` | The compiled roster, relative to the vault |
+| `defaultRuntime` | empty | Global default harness (`agy`, `codex`, `hermes`, `zen`, `claude`) for launches and board runs |
+| `runtimes.<id>.enabled` | `true` | Set to `false` to hide a harness from Agent Dock and exclude it from defaults |
 | `runtimes.<id>.command` | `claude`, `codex`, `hermes`, `zen-agent`, `agy` (ids `claude`, `codex`, `hermes`, `zen`, `agy`) | The executable, a name on `PATH` or a full path |
 | `runtimes.<id>.model` | `sonnet` for Claude Code, `gemini-4-hydrogen-low` for `agy`, empty otherwise | Empty leaves the harness on its own default |
 | `runtimes.hermes.provider`, `baseUrl` (same for `zen`) | empty | The default provider and its endpoint. `ollama` means a local Ollama server. Empty leaves Hermes on its own default |
 | `runtimes.<id>.choices` | none | Extra menu entries: `label`, `provider`, `model`, optional `baseUrl`, and `auth` (`api-key` or `subscription`) |
+| `agents.<name>.runtime`, `model` | none | Per-agent harness and model override |
 
 ## Where history comes from
 

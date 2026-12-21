@@ -13,7 +13,7 @@ const id = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/);
 const unique = (values: string[]) => new Set(values).size === values.length;
 
 /** Harnesses a worker may be asked to run. Only the ones a catalogue entry lists are executable for that kind. */
-export const RUNTIMES = ['claude-code', 'codex', 'zen-agent', 'hermes'] as const;
+export const RUNTIMES = ['claude-code', 'codex', 'zen-agent', 'hermes', 'agy'] as const;
 export type Runtime = (typeof RUNTIMES)[number];
 export const WORKSPACE_TYPES = ['temp-readonly', 'git-worktree', 'scoped-vault'] as const;
 export type WorkspaceType = (typeof WORKSPACE_TYPES)[number];
@@ -39,10 +39,10 @@ type KindEntry = {
  * preparation.
  */
 export const TASK_KINDS = {
-  coding: { version: 1, workTypes: ['coding'], status: 'executable', harnesses: ['codex', 'claude-code'], workspaces: ['git-worktree'], vault: 'none' },
+  coding: { version: 1, workTypes: ['coding'], status: 'executable', harnesses: ['codex', 'claude-code', 'agy'], workspaces: ['git-worktree'], vault: 'none' },
   vault: {
     version: 1, workTypes: ['research', 'design', 'media', 'writing', 'sales', 'education', 'ops'], status: 'executable',
-    harnesses: ['codex', 'claude-code'], workspaces: ['temp-readonly', 'scoped-vault'], vault: 'read-write',
+    harnesses: ['codex', 'claude-code', 'agy'], workspaces: ['temp-readonly', 'scoped-vault'], vault: 'read-write',
   },
 } as const satisfies Record<string, KindEntry>;
 /**
@@ -183,7 +183,7 @@ export function resolveCodingPolicy(registry: RegistryShape, input: CodingBindin
 
 /** The pull request a finished coding attempt reports. The server checks it against the frozen policy. */
 export const codingEvidence = codingBinding.extend({
-  branch: z.string(), runtime: z.enum(['codex', 'claude-code']), session: z.string().min(1).max(256), summary: z.string().trim().min(1).max(2000),
+  branch: z.string(), runtime: z.enum(['codex', 'claude-code', 'agy']), session: z.string().min(1).max(256), summary: z.string().trim().min(1).max(2000),
   tests: z.string().trim().min(1).max(4000), number: z.number().int().positive(), url: z.url(), author: z.string().min(1), head: hex40,
 });
 export type CodingEvidence = z.infer<typeof codingEvidence>;
