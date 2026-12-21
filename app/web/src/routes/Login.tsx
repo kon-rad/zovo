@@ -30,7 +30,7 @@ export default function Login({ onSuccess }: { onSuccess: () => void }) {
   return (
     <div className="flex h-full items-center justify-center px-4">
       <form onSubmit={submit} className="w-full max-w-sm space-y-4">
-        <h1 className="text-xl font-semibold tracking-tight">Second Brain</h1>
+        <h1 className="text-xl font-semibold tracking-tight">Zovo</h1>
 
         <label className="block space-y-1">
           <span className="text-xs text-[var(--ink-dim)]">Password</span>

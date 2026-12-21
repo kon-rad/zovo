@@ -1,3 +1,5 @@
+import Config from './routes/Config.js';
+import { ZovoMenu } from './components/ZovoMenu.js';
 import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAppTimezone } from './lib/useTimezone.js';
@@ -146,17 +148,13 @@ function Shell({ loginRequired, appearance }: { loginRequired: boolean; appearan
   return (
     <div className="flex h-full flex-col">
       <header className="app-header relative flex shrink-0 flex-wrap items-center border-b border-[var(--rule)]">
-        <Link to="/" className="inline-flex min-h-11 items-center font-semibold tracking-tight whitespace-nowrap md:min-h-0">
-          Second Brain
-        </Link>
-
         {/* Phone: where you are, and one menu button; the sections, search and status live in the slide-over below. */}
         {here && (
           <span className="min-w-0 flex-1 truncate text-base text-[var(--ink-dim)] md:hidden">
             {here.label}
           </span>
         )}
-        <MenuButton ref={menuButtonRef} open={menuOpen} onToggle={() => setMenuOpen((o) => !o)} controls={mobileMenuId} />
+
 
         {/* From md up this wrapper disappears (display: contents), so the desktop header is unchanged. */}
         <div className="hidden md:contents">
@@ -199,7 +197,13 @@ function Shell({ loginRequired, appearance }: { loginRequired: boolean; appearan
           <ShortcutsHelp shortcuts={shortcuts} go={goShortcuts} open={helpOpen} onOpenChange={setHelpOpen} build={meta.data} />
         </div>
         </div>
-        <Appearance {...appearance} />
+        <div className="ml-auto flex shrink-0 items-center gap-2">
+          <Link to="/" className="inline-flex items-center gap-2 text-lg font-semibold tracking-tight">
+            <img src="/zovo.svg" width="28" height="28" alt="" />Zovo
+          </Link>
+          <ZovoMenu />
+          <MenuButton ref={menuButtonRef} open={menuOpen} onToggle={() => setMenuOpen((o) => !o)} controls={mobileMenuId} />
+        </div>
       </header>
 
       {modules.has('chat') && chatOpen && (
@@ -229,6 +233,13 @@ function Shell({ loginRequired, appearance }: { loginRequired: boolean; appearan
       {/* Phone: a page with no scroll box of its own scrolls here, under the header, never the whole document. */}
       <main className="min-h-0 flex-1 max-md:overflow-y-auto">
         <Routes>
+          <Route path="/settings" element={<div className="zovo-settings">
+            <h1 className="workspace-title">Settings</h1>
+            <p>Appearance changes apply immediately in this browser.</p>
+            <Appearance {...appearance} inline />
+            <Link className="appearance-control" to="/config">Edit configuration files →</Link>
+          </div>} />
+          <Route path="/config" element={<Config />} />
           <Route path="/" element={<Browse />} />
           <Route path="/file/*" element={<Browse />} />
           <Route path="/search" element={<Search />} />

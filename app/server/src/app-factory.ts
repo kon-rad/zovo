@@ -1,3 +1,4 @@
+import { configEditor } from './config-editor.js';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import express from 'express';
@@ -204,6 +205,7 @@ export function createAppWithAddons(addons: readonly AddonFeature[], opts: AppOp
       ...buildInfo,
     });
   });
+  app.use('/api/config-files', configEditor(vaultRoot));
   app.use('/api/tree', treeRouter(vaultRoot));
   app.use('/api/file', fileRouter(vaultRoot));
   app.use('/api/raw', rawRouter(vaultRoot));

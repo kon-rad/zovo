@@ -72,7 +72,7 @@ export default function ShortcutsHelp({ shortcuts, go = [], open, onOpenChange, 
                 build.builtAt ? `built ${new Date(build.builtAt).toLocaleString()}` : null,
               ].filter(Boolean).join(' · ') || undefined}
             >
-              Second Brain v{build.version}
+              Zovo v{build.version}
               {build.commitShort ? ` · ${build.commitShort}` : ''}
             </p>
           )}

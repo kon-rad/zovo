@@ -488,3 +488,35 @@ body {
 .wikilink-dead {
   color: var(--ink-faint); border-bottom: 1px dotted currentColor; cursor: help;
 }
+
+.zovo-settings {
+  max-height: 100%;
+  width: min(100%, 48rem);
+  margin-inline: auto;
+  padding: clamp(1rem, 4vw, 3rem);
+  display: grid;
+  gap: var(--space);
+  align-content: start;
+  overflow-y: auto;
+}
+.zovo-settings .appearance-panel {
+  position: static;
+  width: 100%;
+  max-height: none;
+  box-shadow: none;
+}
+.zovo-settings button:disabled { opacity: .5; cursor: default; }
+.zovo-dropdown {
+  position: absolute;
+  right: 0;
+  top: calc(100% + .5rem);
+  z-index: 40;
+  min-width: 12rem;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: var(--control-radius);
+  box-shadow: var(--panel-shadow);
+}
+.zovo-links { display: grid; padding: .25rem; }
+.zovo-links a { padding: .7rem .8rem; border-radius: var(--control-radius); }
+.zovo-links a:hover, .zovo-links a:focus-visible { background: color-mix(in srgb, var(--ink) 9%, transparent); }

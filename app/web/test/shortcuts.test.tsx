@@ -137,9 +137,9 @@ describe('shortcuts in the app', () => {
     renderAt('/');
     fireEvent.click(await screen.findByRole('button', { name: 'Keyboard shortcuts' }));
     const list = screen.getByRole('dialog', { name: 'Keyboard shortcuts' });
-    expect(list.textContent).toContain('Second Brain v1.2.3 · abcdef1');
+    expect(list.textContent).toContain('Zovo v1.2.3 · abcdef1');
     // The full hash and the build time are in the tooltip, not the panel line.
-    expect(screen.getByText(/Second Brain v1\.2\.3/).getAttribute('title')).toBe(
+    expect(screen.getByText(/Zovo v1\.2\.3/).getAttribute('title')).toBe(
       'commit abcdef1234567890abcdef1234567890abcdef12 · built ' + new Date('2026-10-23T17:40:00Z').toLocaleString(),
     );
   });

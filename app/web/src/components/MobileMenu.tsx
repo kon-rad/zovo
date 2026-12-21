@@ -1,3 +1,4 @@
+import { ZovoLinks } from './ZovoMenu.js';
 import { useEffect, useId, useRef, type RefObject } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { currentItem, itemKey, type NavItem } from './NavMenu.js';
@@ -131,6 +132,7 @@ export default function MobileMenu({
           </button>
         </div>
         <div>{search}</div>
+        <ZovoLinks mobile />
         <nav aria-label="Sections" className="flex flex-col gap-3">
           {sections.map(([label, items], n) => (
             <div key={label}>
