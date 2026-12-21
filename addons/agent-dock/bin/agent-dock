@@ -1016,7 +1016,7 @@ def main(argv: list[str] | None = None) -> int:
         info = agent_info(vault, settings, name)
         runtime = pick_runtime(name, info, settings)
         context = (f"Mode: paired worker. Board ticket {card['id']}. Work as {name} on this machine. "
-                   "Execute only this assignment. Do not delegate, close the ticket or send a status post. The worker manages the lease and records your final reply. "
+                   "Execute only this assignment. Never reassign or close this ticket. Create follow-up tickets or post messages only when the assignment explicitly requires them. The worker manages the lease and records your final reply. "
                    "Start your final reply with BLOCKED if you cannot finish.")
         task = card["title"] + "\n\n" + (card.get("body") or "")
         task += ("\n\nTicket comments in posting order (each author speaks only for themselves):\n"
