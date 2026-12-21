@@ -501,14 +501,22 @@ export async function unreadCounts(agent: Agent): Promise<Record<string, number>
   return Object.fromEntries(rows.map((r) => [r.channel_slug, r.n]));
 }
 
-export async function getThread(agent: Agent, id: number): Promise<Message[]> {
+export async function getThread(agent: Agent, id: number, context = 0): Promise<Message[]> {
   const { rows } = await query<Message>(`SELECT ${MESSAGE_COLS} FROM org_messages WHERE id = $1`, [id]);
   const root = rows[0];
   if (!root) throw new OrgError(`no message ${id}`);
   await assertMember(agent, root.channel_slug);
   const top = root.thread_id ?? root.id;
   const { rows: all } = await query<Message>(`SELECT ${MESSAGE_COLS} FROM org_messages WHERE id = $1 OR thread_id = $1 ORDER BY id`, [top]);
-  return all;
+  if (!Number.isInteger(context) || context < 0 || context > 50) throw new OrgError('thread context must be an integer from 0 to 50');
+  if (!context) return all;
+  const { rows: previous } = await query<Message>(
+    `SELECT ${MESSAGE_COLS} FROM org_messages
+      WHERE channel_slug = $1 AND id < $2 ORDER BY id DESC LIMIT $3`,
+    [root.channel_slug, id, context],
+  );
+  // Keep the full thread for reply receipts and add only earlier messages visible in this channel.
+  return [...new Map([...previous, ...all].map(m => [m.id, m])).values()].sort((a, b) => a.id - b.id);
 }
 
 export async function searchMessages(agent: Agent, q: string, limit = 50): Promise<Message[]> {
