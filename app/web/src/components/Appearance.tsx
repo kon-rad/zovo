@@ -49,7 +49,7 @@ export function useAppearance() {
   return { preferences, sessionOnly, update };
 }
 
-export default function Appearance({ preferences, sessionOnly, update }: ReturnType<typeof useAppearance>) {
+export default function Appearance({ preferences, sessionOnly, update, inline = false }: ReturnType<typeof useAppearance> & { inline?: boolean }) {
   const [open, setOpen] = useState(false);
   const wrapper = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -88,7 +88,7 @@ export default function Appearance({ preferences, sessionOnly, update }: ReturnT
         if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
       }}
     >
-      <button
+      {!inline && <button
         ref={trigger}
         type="button"
         className="appearance-control"
@@ -97,8 +97,8 @@ export default function Appearance({ preferences, sessionOnly, update }: ReturnT
         onClick={() => setOpen(!open)}
       >
         Appearance
-      </button>
-      <section id={id} aria-labelledby={`${id}-title`} role="group" className="appearance-panel" hidden={!open}>
+      </button>}
+      <section id={id} aria-labelledby={`${id}-title`} role="group" className="appearance-panel" hidden={!inline && !open}>
         <h2 id={`${id}-title`}>Appearance</h2>
         {GROUPS.map(({ key, label, choices }) => (
           <fieldset key={key}>
@@ -121,7 +121,7 @@ export default function Appearance({ preferences, sessionOnly, update }: ReturnT
         ))}
         <div className="appearance-actions">
           <button type="button" className="appearance-control" onClick={() => update(DEFAULTS)}>Reset defaults</button>
-          <button type="button" className="appearance-control appearance-primary" onClick={close}>Done</button>
+          {!inline && <button type="button" className="appearance-control appearance-primary" onClick={close}>Done</button>}
         </div>
         {sessionOnly && <p role="status">Preferences apply to this session only.</p>}
       </section>

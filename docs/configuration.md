@@ -12,6 +12,12 @@ Three places, each for one kind of value. Nothing personal is ever compiled into
 
 The app reads `<vault>/.env` at start (`app/server/src/config.ts`), validates every value, and refuses to start with a clear message if one is invalid. A value already in the process environment wins over the file.
 
+## Web settings
+
+In the Zovo menu, open **Settings** to change spacing, font size or theme for this browser. **Config** edits existing vault files on the machine serving the web app. It supports the default `secondbrain.json`, `zen.json`, `.agents/org.json` and the three starter JSON schemas under `.agents/classify/`. Keep credentials in the environment. External settings overrides, guard policy, environment files, symlinks and files over 256 KiB are excluded. Only give trusted operators access to the app. Zen settings can change the commands and tools available to agents.
+
+Save checks JSON objects, the instance settings schema and the revision loaded by the editor. Reload discards the draft after confirmation. Restart affected services to pick up cached settings.
+
 ## Instance configuration and feature manifests
 
 These names refer to different layers:

@@ -47,7 +47,8 @@ describe('MobileMenu', () => {
     expect(button.getAttribute('aria-expanded')).toBe('false');
     fireEvent.click(button);
     expect(button.getAttribute('aria-expanded')).toBe('true');
-    const nav = screen.getByRole('navigation');
+    const nav = screen.getByRole('navigation', { name: 'Sections' });
+    expect(screen.getByRole('link', { name: 'Zovo Docs' })).toBeTruthy();
     expect(nav.textContent).toContain('Vault');
     expect(nav.textContent).toContain('Work');
     for (const label of ['Browse', 'Database', 'Projects', 'Agents', 'Docs']) expect(screen.getByRole('link', { name: label })).toBeTruthy();
