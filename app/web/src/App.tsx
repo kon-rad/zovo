@@ -147,7 +147,11 @@ function Shell({ loginRequired, appearance }: { loginRequired: boolean; appearan
 
   return (
     <div className="flex h-full flex-col">
-      <header className="app-header relative flex shrink-0 flex-wrap items-center border-b border-[var(--rule)]">
+      <header className="app-header relative flex shrink-0 items-center border-b border-[var(--rule)]">
+        <Link to="/" className="inline-flex min-h-11 shrink-0 items-center gap-2 text-lg font-semibold tracking-tight">
+          <img src="/zovo.svg" width="28" height="28" alt="" />Zovo
+        </Link>
+
         {/* Phone: where you are, and one menu button; the sections, search and status live in the slide-over below. */}
         {here && (
           <span className="min-w-0 flex-1 truncate text-base text-[var(--ink-dim)] md:hidden">
@@ -155,9 +159,7 @@ function Shell({ loginRequired, appearance }: { loginRequired: boolean; appearan
           </span>
         )}
 
-
-        {/* From md up this wrapper disappears (display: contents), so the desktop header is unchanged. */}
-        <div className="hidden md:contents">
+        <div className="hidden min-w-0 flex-1 flex-wrap items-center gap-[var(--space)] md:flex">
         <SearchBox
           inputRef={searchRef}
           onSubmit={(q) => navigate(`/search?q=${encodeURIComponent(q)}`)}
@@ -197,10 +199,7 @@ function Shell({ loginRequired, appearance }: { loginRequired: boolean; appearan
           <ShortcutsHelp shortcuts={shortcuts} go={goShortcuts} open={helpOpen} onOpenChange={setHelpOpen} build={meta.data} />
         </div>
         </div>
-        <div className="ml-auto flex shrink-0 items-center gap-2">
-          <Link to="/" className="inline-flex items-center gap-2 text-lg font-semibold tracking-tight">
-            <img src="/zovo.svg" width="28" height="28" alt="" />Zovo
-          </Link>
+        <div className="ml-auto flex shrink-0 items-center">
           <ZovoMenu />
           <MenuButton ref={menuButtonRef} open={menuOpen} onToggle={() => setMenuOpen((o) => !o)} controls={mobileMenuId} />
         </div>
