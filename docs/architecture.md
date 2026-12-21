@@ -250,7 +250,7 @@ The authenticated paired-board claim returns the claimed card and its comments i
 
 ### Local render queue
 
-The optional [Agent Dock render worker](../addons/agent-dock/README.md#renders)
+The optional Agent Dock render worker (see Renders in `addons/agent-dock/README.md`)
 stores machine-local jobs in SQLite under the user's Application Support.
 The CLI commits batches atomically. A per-user LaunchAgent takes a file lock,
 claims one eligible row and supervises the foreground process group. A stale
