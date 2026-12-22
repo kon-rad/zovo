@@ -51,11 +51,22 @@ it('pins layout, filters by note, highlights selected execution and carries stat
 });
 it('keeps the existing map when observatory is disabled, even for an activity URL', async () => {
   const fetch = setup(false);
-  await screen.findByText('1 notes · 0 areas · 0 projects · layout v7');
+  await screen.findByText('1 note · layout v7');
   expect(screen.queryByRole('link', { name: 'Show activity' })).toBeNull();
   expect(screen.queryByRole('slider')).toBeNull();
   expect(fetch.mock.calls.some(([url]) => String(url).includes('/observatory/'))).toBe(false);
 });
+it('offers a keyboard-accessible list and remembers selection in the URL', async () => {
+  const fetch = setup(false);
+  await screen.findByText('1 note · layout v7');
+  fireEvent.click(screen.getByRole('button', { name: 'List' }));
+  fetch.mockImplementation(async () => new Response(JSON.stringify({ node: graph.nodes[0], neighbours: [], preview: 'Preview' })));
+  fireEvent.click(screen.getByRole('button', { name: /Demo/ }));
+  await screen.findByText('Preview');
+  expect(screen.getByTestId('url').textContent).toContain('node=note%3A1');
+  expect(screen.getByTestId('url').textContent).toContain('view=list');
+});
+
 it('makes unavailable pinned layouts explicit instead of drawing a different graph', async () => {
   setup(true, true);
   await screen.findByText(/Pinned layouts are never silently replaced/);
@@ -83,7 +94,7 @@ it('renders kiosk immediately while Observatory metadata remains pending', async
 });
 it('requests detail from the displayed layout and labels preview as current content', async () => {
   const fetch = setup(false);
-  await screen.findByText('1 notes · 0 areas · 0 projects · layout v7');
+  await screen.findByText('1 note · layout v7');
   fetch.mockImplementation(async (input) => new Response(JSON.stringify(String(input).includes('/map/node/')
     ? { node: graph.nodes[0], neighbours: [], preview: 'Current fixture body' } : graph)));
   fireEvent.click(screen.getByRole('button', { name: 'Pick map note' }));

@@ -1,14 +1,22 @@
 # Addons
 
-The seven core features are always on. Enable optional add-ons in your vault settings.
+## Workspace plugins
+
+Open **Settings → Plugins** to review Ring or Projects & Areas, choose Enable or Disable and save. An active tool stays available until the next release. The browser never executes installation commands. For a local vault, run `npm --prefix .zovo/app run build` from the vault root, then restart Zovo. For hosted installations use the normal release process. Check the page again and run `zovo addon list --live`. A host setting in `MODULES` takes precedence.
+
+The [first-party packages](https://github.com/kon-rad/zovo-plugins) contain interactive React pages, server routes and CLI implementations. They run with server privileges. Their compatibility manifests, existing migrations, shared contracts and board reference handling stay in the engine. A clean build with neither selected needs no plugin downloads. The first enabled build needs Git and HTTPS access to GitHub. The build fetches a pinned revision and verifies each file against SHA-256 before writing ignored sources. Use the plugin repository for changes. The build refuses to overwrite modified package files. For a failed download, keep the prior release running, restore connectivity and retry. For a version rollback, rebuild the previous release from a clean checkout with the previous selection.
+
+New vaults use `"pluginFormat": 1` and an explicit `addons` array. A legacy settings file with a projects section keeps the tracker until the first plugin selection is saved. If a legacy installation used tracker defaults without that section, add `projects` to the list before upgrading. Disabling leaves historical records in place. Migration history is shared across installations. The external add-on API below remains available for other packages.
+
+The core features are always on. Enable optional add-ons in your vault settings.
 
 Built-in add-ons ship with the engine. Enable them in the vault’s `secondbrain.json`:
 
 ```json
-{ "addons": ["map", "voice", "social"] }
+{ "addons": ["map-metrics", "voice", "social"] }
 ```
 
-`MODULES=map,voice` in `.env` still works and means the same thing; `addons` in `secondbrain.json` is the newer home.
+`MODULES=map-metrics,voice,social` in `.env` still works and means the same thing; `addons` in `secondbrain.json` is the newer home.
 
 ## Instance configuration and feature manifests
 
@@ -22,17 +30,18 @@ Each built-in addon is wired by an addon manifest at `app/server/src/addons/<nam
 
 | Module | Availability | Summary | Commands |
 |---|---|---|---|
-| [`projects`](modules.md#projects) | Core | A tracker of areas (what you run) and projects (what you finish): stages, verifications, archive, a kiosk feed and a rendered report | `projects`, `areas` |
 | [`memory`](memory.md) | Core | Sourced claims every runtime recalls: memory_facts, the candidates finished sessions propose, and retirement | `memory` |
 | [`org`](agent-company.md) | Core | A company of named AI agents: teams, channels, messages, wakes, the ship gate and plan\|apply from the org config | `org`, `org-compile` |
 | [`board`](kanban-board.md) | Core | The kanban board: cards for people and agents, claimed and finished by lanes, reachable from any machine with a per-device token | `board` |
 | [`usage`](modules.md#usage) | Core | What your agents cost: a ledger of every run by bot, task, project and host, manifest-selected subscription quotas and API credit balances | `session-restart`, `plan-alert`, `usage-quarantine`, `usage-sync`, `usage-push`, `usage-backfill`, `credits`, `ingest-device` |
 | [`summaries`](summaries.md) | Core | One model-written summary per finished agent session, with counted metrics and the facts it proposes for memory | `summarize`, `summarize-eval` |
-| [`nodes`](hosts-and-commands.md) | Core | Pair machines, apply the node registry, and run registered commands and tickets on enrolled hosts | `host-config`, `host-worker`, `host`, `host-command` |
+| [`nodes`](hosts-and-commands.md) | Core | Pair machines, apply the node registry, and run registered commands and tickets on enrolled hosts | `reusable-command`, `host-config`, `host-worker`, `host`, `host-command` |
+| [`map`](modules.md#map) | Core | Explore connections between notes, with optional projects, goals and metrics | `map-build`, `backlinks` |
 | [`localai`](modules.md#localai) | Add-on | Copies local model gateway calls into the local usage ledger | `local-ai-pull` |
+| [`projects`](modules.md#projects) | Add-on | A tracker of areas (what you run) and projects (what you finish): stages, verifications, archive, a kiosk feed and a rendered report | `projects`, `areas` |
 | [`ring`](modules.md#ring) | Add-on | Stores data from a wearable ring that a separate client pushes in, next to your notes | `ring-pull` |
 | [`agents`](modules.md#agents) | Add-on | Views over a separately-run agent-hub: Claude Code chats, Hermes history and the cron page | `agents-sync` |
-| [`map`](modules.md#map) | Add-on | A 3D map of your vault, projects and goals, with daily metrics on top | `map-build`, `metrics`, `backlinks` |
+| [`map-metrics`](modules.md#map) | Add-on | Optional daily metrics and social post checkpoints for Brain Map | `metrics` |
 | [`tv`](modules.md#tv) | Add-on | A player for video episodes kept in your vault, with a kiosk mode for a TV | — |
 | [`voice`](modules.md#voice) | Add-on | Read a note aloud through a local OpenAI-compatible speech server. Local only: never mounted on a server | — |
 | [`livestream`](modules.md#livestream) | Add-on | A poller that writes a public JSON of stream stats (viewers, hours) for YouTube, Twitch and Kick | `livestream` |

@@ -1,10 +1,10 @@
 # Modules
 
-Zovo includes seven core features alongside search and editing. Projects tracks outcomes, Org defines the company, Board records assignments, Memory preserves sourced facts, Nodes connects machines, and Usage and Summaries describe runs.
+Zovo includes Brain Map alongside search and editing. Org defines the company, Board records assignments, Memory preserves sourced facts, Nodes connects machines, and Usage and Summaries describe runs.
 
-Run `zovo features list` to inspect the registry and `zovo addon list` to discover optional features. Enable these in the `addons` list in `secondbrain.json` or with `MODULES` in the environment. For example, `MODULES=map` enables the map. See [Add-ons](addons.md) for the catalog and configuration rules.
+Run `zovo features list` to inspect the registry and `zovo addon list` to discover optional features. Enable these in the `addons` list in `secondbrain.json` or with `MODULES` in the environment. For example, `MODULES=map-metrics` enables metric collection. See [Add-ons](addons.md) for the catalog and configuration rules.
 
-A module that is off mounts no API routes, shows no nav link and gets no timers from `deploy.sh`. Its tables still exist (all migrations always run), so turning it on later needs nothing but a restart.
+A module that is off mounts no API routes, shows no nav link and gets no timers from `deploy.sh`. Its tables still exist (all migrations always run), so disabling it preserves data. Ring and Projects require a rebuild when the selection changes. See [workspace plugins](addons.md#workspace-plugins).
 
 Every feature is wired in one place, a manifest: a core feature at `app/server/src/features/<name>/manifest.ts`, an addon at `app/server/src/addons/<name>/manifest.ts`, the same shape either way - the `secondbrain` commands, the timers, the PATH wrappers, the env keys and the doc page. `zovo features list` prints them all with their state; `secondbrain <command>` runs any command a manifest names. See [Addons](addons.md).
 
@@ -263,14 +263,16 @@ Subscription quotas and prepaid balances are shown only for configured providers
 
 ## map
 
-A 3D graph of the vault: notes, projects, divisions and goals, drawn from wikilinks and folder structure, with metrics on top. A lean `?kiosk=1` view suits a small always-on screen.
+The indexer builds a layout hourly. Run `zovo map-build` on the indexer to generate the first layout immediately. To collect daily metrics and social checkpoints, enable `map-metrics`. Existing installations with an explicit `map` in MODULES or addons retain those jobs. Remove both names to keep just the core layout.
+
+Brain Map is part of core. It draws notes and wikilinks even without Projects & Areas. The project overlay is available when the tracker is enabled. A lean `?kiosk=1` view suits a small always-on screen.
 
 | | |
 |---|---|
 | Page | `/map` |
 | CLI | `zovo map-build`, `zovo metrics`, `zovo backlinks` |
 | Settings | `map.divisionFolders`, `map.missionFolders`, `metrics[]`, `socialMetrics`, `goalsFile`, `missionFile` in `secondbrain.json`; `YOUTUBE_API_KEY`, `SOCIAL_TOKEN_ENC_KEY` for social metrics |
-| Timers (server) | `map-build` (hourly), `metrics` (daily), `metrics-checkpoints` (hourly: per-post readings at 24 h, 72 h and 7 d) |
+| Timers (server) | `map-build` (hourly). With `map-metrics` enabled, `metrics` (daily), `metrics-checkpoints` (hourly: per-post readings at 24 h, 72 h and 7 d) |
 
 The daily `metrics` run also collects **social metrics** when `socialMetrics` lists accounts: follower counts and per-post views, likes and comments for YouTube, Instagram and X, plus LinkedIn numbers entered by hand, with `zovo metrics social` for the weekly report. See [social-metrics.md](social-metrics.md).
 

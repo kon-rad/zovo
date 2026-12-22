@@ -75,10 +75,10 @@ What `init` created, and what each file is for:
 
 `init` copies `secondbrain.example.json` but does not create `secondbrain.json`. Read the example and add the sections you need to the active file. If you prefer to copy the whole example, use `cp secondbrain.example.json secondbrain.json` only in a new vault without an active file, then remove unwanted sections and replace all example values. The example is a reference, not an automatic onboarding preset.
 
-For example, to enable the map addon, the active file can contain:
+For example, to enable optional Brain Map metric collection, the active file can contain:
 
 ```json
-{ "addons": ["map"] }
+{ "addons": ["map-metrics"] }
 ```
 
 Put API keys in `.env` and complete native CLI logins separately. Listing a subscription in instance configuration enables its Usage panel; it does not sign in or purchase a subscription. The engine's **feature manifests** register features in code; you do not edit them to configure this vault. Read [Configuration and secrets](08-config-and-secrets.md) and the [instance configuration reference](../configuration.md#secondbrainjson) for the supported settings and file distinction.

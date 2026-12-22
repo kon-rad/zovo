@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { Router, type Request, type RequestHandler, type Response } from 'express';
 import { z } from 'zod';
 import {
@@ -87,6 +88,7 @@ const ListQuery = z.object({
   id: z.string().regex(/^(?:(?:t_|#)?[0-9a-fA-F]{4,32})(?:,(?:t_|#)?[0-9a-fA-F]{4,32}){0,49}$/).optional(), done_days: z.coerce.number().int().min(0).max(3650).optional(), limit: z.coerce.number().int().min(1).max(2000).optional(),
 });
 const NewCardBody = z.object({
+  requestKey: z.string().regex(/^[a-f0-9]{32}$/).optional(),
   board: BoardSlug.optional(), title: z.string().trim().min(1).max(200), body: z.string().max(20000).optional(), contract: Contract.optional(),
   assignee: Name.nullable().optional(), area: Slug.optional(), project: Slug.optional(), feature: Slug.optional(), kind: z.enum(CARD_KINDS).optional(),
   work: z.enum(['research', 'coding', 'design', 'media', 'writing', 'sales', 'education', 'ops']).optional(), needs: z.enum(['code', 'review', 'merge', 'deploy', 'm1', 'web']).optional(),
@@ -387,8 +389,25 @@ export function boardRouter(opts: BoardRouterOptions = {}): Router {
     checkAgentBoardScope(req, 'create');
     const b = parseOr400(NewCardBody, req.body);
     const me = await agentOf(caller(res));
-    const r = await boardErrors(() => createBoardTask(me, b, 'app', oldSpelling));
-    res.status(201).json({ card: r.card, message: r.message });
+    // Only the owner UI can replay a create. Scope the fixed ID to the caller,
+    // random form nonce and validated payload. Never accept a card ID from input.
+    if (b.requestKey && caller(res).viaToken) throw new HttpError(403, 'Only owner sessions can replay card creation');
+    const fixedCardId = b.requestKey
+      ? 't_' + createHash('sha256').update(JSON.stringify([me.name, b])).digest('hex').slice(0, 32)
+      : undefined;
+    try {
+      const r = await boardErrors(() => createBoardTask(me, { ...b, fixedCardId }, 'app', oldSpelling));
+      res.status(201).json({ card: r.card, message: r.message });
+    } catch (error) {
+      // board_card_create checks existing IDs before insert. Simultaneous
+      // requests can instead collide at the primary key. Only one wakes a worker.
+      const pg = error as { code?: string; constraint?: string };
+      if (!fixedCardId || !(error instanceof Error && error.message === 'card ' + fixedCardId + ' exists'
+        || pg?.code === '23505' && pg.constraint === 'cards_pkey')) throw error;
+      const { card } = await boardErrors(() => getCard(fixedCardId, caller(res).viewer));
+      if (card.created_by !== me.name) throw error;
+      res.status(200).json({ card, message: null });
+    }
   }));
 
   router.post('/cards/:id/assign', wrap(async (req, res) => {

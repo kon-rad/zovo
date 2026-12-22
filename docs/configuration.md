@@ -46,7 +46,7 @@ For a fresh instance, follow [Set up your vault](onboarding/02-set-up-your-vault
 | `B2STORE_CRYPT_PASSWORD`, `B2STORE_CRYPT_PASSWORD2` | unset | uploads: the rclone-crypt passwords when the vault part of the bucket is encrypted (the same rclone-crypt passwords the object-storage tooling uses) |
 | `UPLOADS_MAX_GB` | `50` | uploads: the largest single file the page accepts |
 | `UPLOADS_PULL_TOKEN` | unset | uploads: bearer token (16+ characters) the second machine's puller sends |
-| `MODULES` | empty | Optional features, comma separated: `ring`, `agents`, `projects`, `org`, `board`, `usage`, `summaries`, `map`, `tv`, `voice`, `livestream`, `media`, `social`, `fund`, `chat`, `uploads`, `garden`, `warehouse`, `skills`, `observatory`. Observatory is off by default and adds only an evidence API (see [contract](observatory.md)). Unknown names are ignored |
+| `MODULES` | empty | Optional features, comma separated: `ring`, `agents`, `projects`, `map-metrics`, `tv`, `voice`, `livestream`, `media`, `social`, `fund`, `chat`, `uploads`, `garden`, `warehouse`, `skills`, `observatory`. Observatory is off by default and adds only an evidence API (see [contract](observatory.md)). Unknown names are ignored |
 | `OWNER_NAME` | `owner` | Your name in the authenticator app and as a comment author |
 | `DEV_LOG_PATH`, `DOCS_PATH` | unset | Vault-relative notes the nav bar links to; unset hides the link |
 | `SCAN_INTERVAL_MINUTES` | `0` | Rescan and re-embed every N minutes; `0` means only when asked |
@@ -168,7 +168,7 @@ The engine supplies a real JSON-RPC reader, the explicitly selected settlement a
 | `FACEBOOK_APP_ID` | `social` | unset | Meta app ID for Unified Login metrics; needs an authenticated server session and `PUBLIC_ORIGIN` ([setup](social-metrics.md#unified-login)) |
 | `FACEBOOK_APP_SECRET` | `social` | unset | Server-only Meta app secret for code exchange and token validation |
 | `FACEBOOK_LOGIN_CONFIG_ID` | `social` | unset | Meta configuration ID used as OAuth `config_id`. Unset: connect returns 503 |
-| `YOUTUBE_API_KEY` | `map` (social metrics) | unset | YouTube Data API v3 key for the social metrics collector ([social-metrics.md](social-metrics.md)). Unset: configured YouTube accounts report a missing key; nothing else changes. Instagram tokens for the same collector are stored encrypted with `SOCIAL_TOKEN_ENC_KEY` |
+| `YOUTUBE_API_KEY` | `map-metrics` (social metrics) | unset | YouTube Data API v3 key for the social metrics collector ([social-metrics.md](social-metrics.md)). Unset: configured YouTube accounts report a missing key; nothing else changes. Instagram tokens for the same collector are stored encrypted with `SOCIAL_TOKEN_ENC_KEY` |
 | `RING_PULL_SSH_HOST`, `RING_PULL_DB` | `ring` | unset, `secondbrain` | Mirror a server's ring tables over ssh |
 | `TTS_URL`, `TTS_MODEL` | `voice` | `http://127.0.0.1:8880`, a Kokoro model | A local OpenAI-compatible speech server. Never used on a server |
 | `ROBOT_LAUNCH_SCRIPT` | none (local only) | unset | A script the "start robot" button runs. Unset: the route isn't mounted |

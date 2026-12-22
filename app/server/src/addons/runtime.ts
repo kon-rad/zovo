@@ -19,9 +19,9 @@ export interface AddonFeature extends Feature, AddonLifecycle {}
 /** First-party router implementations, in their existing order within each mount point. */
 const ADDON_LOADERS = {
   localai: { load: () => import('./localai/routes.js') },
-  ring: { load: () => import('./ring/routes.js') },
+  projects: { load: async () => ({ routes: (await import('../official.js')).projects }) },
+  ring: { load: async () => ({ routes: (await import('../official.js')).ring }) },
   agents: { load: () => import('./agents/routes.js') },
-  map: { load: () => import('./map/routes.js') },
   tv: { load: () => import('./tv/routes.js') },
   media: { load: () => import('./media/routes.js') },
   uploads: { load: () => import('./uploads/routes.js') },

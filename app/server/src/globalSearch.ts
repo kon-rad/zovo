@@ -1,3 +1,4 @@
+import { config } from './config.js';
 import { query } from './db.js';
 import { HL_START, HL_STOP, escapeHtml, escapeLike, search, toSafeSnippet, type SearchHit } from './search.js';
 import { hybridSearch, semanticSearch, type SemanticHit } from './semantic.js';
@@ -87,7 +88,7 @@ export async function searchRecords(q: string, limit: number, offset: number): P
   if (term.length < 2) return empty();
   const pattern = `%${escapeLike(term)}%`;
   const perTable = await Promise.all(
-    RECORD_TABLES.map(async (t) => {
+    RECORD_TABLES.filter(t => config.modules.has('projects') || !['areas', 'projects'].includes(t.table)).map(async (t) => {
       const haystack = `concat_ws(' · ', ${t.text.map((c) => `${c}::text`).join(', ')})`;
       try {
         const { rows } = await query<{ id: string; title: string; hay: string; notes_path: string | null }>(

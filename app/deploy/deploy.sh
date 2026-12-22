@@ -269,7 +269,7 @@ chown -R "$APP_USER:$APP_USER" "$APP_DIR"
 install -d -o "$APP_USER" -g "$APP_USER" "$APP_DIR/data"
 # Built beside the live tree and swapped in (deploy/build-release.sh): an in-place npm ci empties node_modules
 # under any CLI an agent runs meanwhile, and a failed build here leaves the running one whole.
-if ! sudo -u "$APP_USER" bash "$APP_DIR/deploy/build-release.sh" "$APP_DIR"; then
+if ! sudo -u "$APP_USER" env MODULES="$MODS" VAULT_ROOT="$VAULT" bash "$APP_DIR/deploy/build-release.sh" "$APP_DIR"; then
   echo "✗ the build failed"
   if rollback; then exit 3; fi
   exit 4
@@ -333,7 +333,7 @@ fi
 # ---- CLI wrappers on the app user's PATH, so an agent's `Bash(cli-org *)` rule matches ----
 # Core features name their wrappers and timers in their manifests (server/src/features/<name>/manifest.ts);
 # cli-features reads the manifests without a config or a database.
-features() { sudo -u "$APP_USER" -H /usr/bin/node --no-warnings "$APP_DIR/server/dist/cli-features.js" "$@" --modules "$MODS"; }
+features() { sudo -u "$APP_USER" -H env VAULT_ROOT="$VAULT" /usr/bin/node --no-warnings "$APP_DIR/server/dist/cli-features.js" "$@" --modules "$MODS"; }
 # Deprecated (one release): SUMMARIES=on in the server's env file used to install the summaries timer; it is a module now.
 if grep -qsE '^SUMMARIES=on$' /etc/secondbrain/env && ! has summaries; then
   echo "! SUMMARIES=on is deprecated: add summaries to DEPLOY_MODULES. Treating it as on for this deploy."

@@ -1,3 +1,4 @@
+import { useTrackerEnabled } from '../components/TrackerReference.js';
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -237,11 +238,12 @@ function ChannelsPanel({ brand, channels, color }: { brand: Extract<MediaBrandRe
 
 /** The brand's tracker projects and the open cards behind them (cards need the org module and the hub; both optional). */
 function LinksStrip({ brand }: { brand: Extract<MediaBrandResult, { ok: true }> }) {
-  const links = useQuery({ queryKey: ['org', 'tasks'], queryFn: () => api.orgTasks(), staleTime: 30_000, retry: false });
-  const board = useQuery({ queryKey: ['hub-board', 'exo'], queryFn: () => api.boardCards({ board: 'exo' }), staleTime: 30_000, retry: false });
+  const enabled = useTrackerEnabled();
+  const links = useQuery({ enabled, queryKey: ['org', 'tasks'], queryFn: () => api.orgTasks(), staleTime: 30_000, retry: false });
+  const board = useQuery({ enabled, queryKey: ['hub-board', 'exo'], queryFn: () => api.boardCards({ board: 'exo' }), staleTime: 30_000, retry: false });
   const status = new Map((board.data?.cards ?? []).map((t) => [t.id, t.status]));
   const mine = (links.data?.tasks ?? []).filter((t) => t.project_slug && brand.trackerProjects.includes(t.project_slug) && status.has(t.task_id) && !['done', 'archived'].includes(status.get(t.task_id)!));
-  if (!brand.trackerProjects.length) return null;
+  if (!enabled || !brand.trackerProjects.length) return null;
   return (
     <section className="mb-3 rounded border border-[var(--rule)] p-2 text-sm" aria-label="Links">
       <span className="font-semibold">Projects: </span>

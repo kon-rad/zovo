@@ -40,7 +40,7 @@ const PROJECTS = [
   { slug: 'old-thing', title: 'Old thing', team: 'platform', status: 'parked', projects: [] },
 ];
 
-function mount(path: string) {
+function mount(path: string, tracker = true) {
   const calls: { url: string; init?: RequestInit }[] = [];
   vi.stubGlobal('EventSource', undefined);
   vi.stubGlobal(
@@ -49,7 +49,7 @@ function mount(path: string) {
       const url = String(input);
       calls.push({ url, init });
       const u = new URL(url, 'http://x');
-      if (u.pathname === '/api/meta') return Response.json({ modules: ['org', 'board'], owner: 'owner', devLogPath: null, docsPath: null, robot: false, version: 'test', commit: 'abc' });
+      if (u.pathname === '/api/meta') return Response.json({ modules: tracker ? ['org', 'board', 'projects'] : ['org', 'board'], owner: 'owner', devLogPath: null, docsPath: null, robot: false, version: 'test', commit: 'abc' });
       if (u.pathname === '/api/org/chart') return Response.json(CHART);
       if (u.pathname === '/api/board/boards') return Response.json({ boards: [{ slug: 'exo', name: 'Exo', team_slug: null, open: 4 }] });
       if (u.pathname === '/api/board/cards' && init?.method === 'POST') return Response.json({ card: card('t_new00001', 'Write the docs', 'ready', { assignee: 'atlas' }), message: null }, { status: 201 });
@@ -98,6 +98,14 @@ describe('helpers', () => {
 });
 
 describe('Board page', () => {
+  it('keeps historical labels but never requests the disabled tracker', async () => {
+    const calls = mount('/board/t_00000001', false);
+    const panel = await screen.findByRole('complementary', { name: 'Card' });
+    await within(panel).findByText('secondbrain-app/board');
+    expect(within(panel).queryByLabelText('Card area')).toBeNull();
+    expect(within(panel).queryByRole('link', { name: 'secondbrain-app/board' })).toBeNull();
+    expect(calls.some((c) => c.url.includes('/areas/report'))).toBe(false);
+  });
   it('puts cards in their columns with assignee, kind and block, and filters by assignee', async () => {
     const calls = mount('/board');
     await screen.findByText('Build the board');

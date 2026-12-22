@@ -1,3 +1,4 @@
+import { TrackerReference, useTrackerEnabled } from '../../components/TrackerReference.js';
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, NavLink, Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -72,9 +73,9 @@ function MessageCard({ m, teams, tz, showChannel, big }: { m: OrgMessage; teams:
         <span className="text-xs text-[var(--ink-faint)]">#{m.id}</span>
         {m.task_id && <Link to={`/board/${m.task_id}`} className="text-xs text-[var(--accent)]">task {m.task_id}</Link>}
         {m.area_slug && (
-          <Link to="/projects?view=board" className="text-xs text-[var(--accent)]">
+          <TrackerReference>
             {m.area_slug}{m.project_slug ? ` / ${m.project_slug}` : ''}
-          </Link>
+          </TrackerReference>
         )}
       </div>
       <VaultMarkdown text={m.body} breaks className="mt-1 break-words text-sm" />
@@ -329,7 +330,7 @@ function Live() {
     return (
       <div className="fixed inset-0 z-50 overflow-hidden bg-[var(--paper)] p-6 max-md:overflow-y-auto" data-testid="kiosk">
         <div className="mb-3 flex items-baseline gap-3">
-          <h1 className="text-2xl font-semibold">Argo · company board</h1>
+          <h1 className="text-2xl font-semibold">Company board</h1>
           <span className="text-sm text-[var(--ink-dim)]">newest first · refreshes every 5 s</span>
         </div>
         {body}
@@ -467,7 +468,8 @@ function AgentPage() {
   const page = useQuery({ queryKey: ['org', 'agent', name], queryFn: () => api.orgAgent(name), refetchInterval: 15_000 });
   // The agent's cards on the engine's board (board module); without it the section says so.
   const board = useQuery({ queryKey: ['board', 'cards', { assignee: name }], queryFn: () => api.boardCards({ assignee: name, done_days: 30 }), retry: false, staleTime: 30_000 });
-  const areas = useQuery({ queryKey: ['projects', 'report'], queryFn: api.projectsReport, staleTime: 60_000, retry: false });
+  const trackerEnabled = useTrackerEnabled();
+  const areas = useQuery({ enabled: trackerEnabled, queryKey: ['projects', 'report'], queryFn: api.projectsReport, staleTime: 60_000, retry: false });
   // The skills addon's page for this agent, linked only when the module is on.
   const meta = useQuery({ queryKey: ['meta'], queryFn: api.meta, staleTime: Infinity, retry: false });
   const skillsOn = (meta.data?.modules ?? []).includes('skills');
@@ -476,7 +478,7 @@ function AgentPage() {
   const [cardArea, setCardArea] = useState('');
   const [cardProject, setCardProject] = useState('');
   const giveCard = useMutation({
-    mutationFn: () => api.boardCreate({ title: cardTitle, assignee: name, area: cardArea || undefined, project: cardProject || undefined }),
+    mutationFn: () => api.boardCreate({ title: cardTitle, assignee: name, area: trackerEnabled && cardArea || undefined, project: trackerEnabled && cardProject || undefined }),
     onSuccess: () => {
       setCardTitle('');
       void qc.invalidateQueries({ queryKey: ['org'] });
@@ -553,7 +555,8 @@ function AgentPage() {
             if (cardTitle.trim()) giveCard.mutate();
           }}
         >
-          <input aria-label={`Card for ${name}`} className="min-w-0 flex-1 rounded border border-[var(--rule)] bg-transparent px-2 py-1 text-sm" placeholder={`Give ${name} a card (one card, one bot, one area)`} maxLength={200} value={cardTitle} onChange={(e) => setCardTitle(e.target.value)} />
+          <input aria-label={`Card for ${name}`} className="min-w-0 flex-1 rounded border border-[var(--rule)] bg-transparent px-2 py-1 text-sm" placeholder={`Give ${name} a card`} maxLength={200} value={cardTitle} onChange={(e) => setCardTitle(e.target.value)} />
+          {trackerEnabled && <>
           <select aria-label="Area" className="rounded border border-[var(--rule)] bg-transparent px-1 py-1 text-xs" value={cardArea} onChange={(e) => { setCardArea(e.target.value); setCardProject(''); }}>
             <option value="">area…</option>
             {areaList.map((pr) => <option key={pr.slug} value={pr.slug}>{pr.slug}</option>)}
@@ -562,9 +565,10 @@ function AgentPage() {
             <option value="">project (optional)</option>
             {projectList.map((f) => <option key={f.slug} value={f.slug}>{f.slug}</option>)}
           </select>
+          </>}
           <button type="submit" disabled={!cardTitle.trim() || giveCard.isPending} className="rounded bg-[var(--accent)] px-3 py-1 text-sm font-medium text-white disabled:opacity-50">Give card</button>
           {giveCard.isError && <span className="self-center text-xs text-[var(--warn)]">{giveCard.error.message}</span>}
-          {giveCard.isSuccess && <span className="self-center text-xs text-[var(--ink-dim)]">card {giveCard.data.card.id} created</span>}
+          {giveCard.isSuccess && <span className="self-center text-xs text-[var(--ink-dim)]"><Link className="underline" to={`/board/${giveCard.data.card.id}`}>card {giveCard.data.card.id} created</Link></span>}
         </form>
       )}
       <div className="grid gap-3 lg:grid-cols-2">
@@ -584,7 +588,7 @@ function AgentPage() {
               <li key={t.id}>
                 <Link className="text-[var(--accent)]" to={`/board/${t.id}`}>{t.title}</Link>
                 <span className="text-xs text-[var(--ink-dim)]"> {t.status}</span>
-                {t.link?.area_slug && <span className="text-xs text-[var(--ink-dim)]"> · <Link className="text-[var(--accent)]" to="/projects?view=board">{t.link.area_slug}{t.link.project_slug ? `/${t.link.project_slug}` : ''}</Link></span>}
+                {t.link?.area_slug && <span className="text-xs text-[var(--ink-dim)]"> · <TrackerReference>{t.link.area_slug}{t.link.project_slug ? `/${t.link.project_slug}` : ''}</TrackerReference></span>}
               </li>
             ))}
           </ul>

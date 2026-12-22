@@ -5,7 +5,7 @@ import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
 import { query } from '../src/db.js';
-import { buildMap } from '../src/map/build.js';
+import { buildMap, loadGraphInput } from '../src/map/build.js';
 import { buildGraph, noteAnchor, projectFolders, type GraphInput } from '../src/map/graph.js';
 import { anchorPositions, layout, RING } from '../src/map/layout.js';
 import {
@@ -222,7 +222,10 @@ describe('map API', () => {
 
   it('builds a layout and serves it with an ETag; archives are left out', async () => {
     const root = await seed();
-    const r = await buildMap(root);
+    const plain = buildGraph(await loadGraphInput(root, false));
+    expect(plain.nodes.some((n) => n.kind === 'project')).toBe(false);
+    expect(plain.edges).toContainEqual({ source: 'note:2', target: 'note:1', kind: 'link' });
+    const r = await buildMap(root, true);
     expect(r.version).toBe(1);
     const app = createApp({ modules: ALL_MODULES, vaultRoot: root });
     const res = await request(app).get('/api/map/graph').expect(200);

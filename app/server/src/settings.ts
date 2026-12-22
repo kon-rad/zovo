@@ -439,6 +439,7 @@ const Settings = z.object({
    * parses the same key directly, because config.ts cannot import this file back);
    * declared here so the settings reference and validation see it.
    */
+  pluginFormat: z.literal(1).optional(),
   addons: z.array(z.string()).default([]),
   /** External add-on values, further validated against the installed manifest. */
   addonSettings: z.record(z.string(), z.record(z.string(), z.union([z.string(), z.number(), z.boolean()]))).default({}),

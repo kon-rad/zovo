@@ -11,8 +11,10 @@ import { loadSettingsFile } from '../settings-file.js';
  */
 export function readAddonList(vaultRoot: string): string[] {
   const { raw, error } = loadSettingsFile(vaultRoot);
-  if (error || !raw || typeof raw !== 'object' || !Array.isArray((raw as { addons?: unknown }).addons)) {
-    return [];
-  }
-  return (raw as { addons: unknown[] }).addons.filter((addon): addon is string => typeof addon === 'string');
+  if (error || !raw || typeof raw !== 'object') return [];
+  const settings = raw as { addons?: unknown; projects?: unknown; pluginFormat?: unknown };
+  const ids = Array.isArray(settings.addons) ? settings.addons.filter((id): id is string => typeof id === 'string') : [];
+  // Existing vaults already used the tracker before it became optional.
+  if (settings.pluginFormat === undefined && settings.projects && !ids.includes('projects')) ids.push('projects');
+  return ids;
 }

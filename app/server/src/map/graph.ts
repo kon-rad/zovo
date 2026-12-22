@@ -1,5 +1,5 @@
 import type { MetricDef } from '../metrics/registry.js';
-import type { Goal } from '../projects.js';
+import type { Goal } from './goals.js';
 
 /**
  * The brain map's graph, before layout: rows in, nodes and edges out. Pure, so

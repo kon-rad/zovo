@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -p tsconfig.json --noEmit && vite build",
+    "build": "tsc -p tsconfig.build.json --noEmit && vite build",
     "preview": "vite preview",
     "e2e:install": "PLAYWRIGHT_BROWSERS_PATH=0 playwright install chromium-headless-shell",
     "e2e:tables": "PLAYWRIGHT_BROWSERS_PATH=0 playwright test -c e2e/tables.config.ts",

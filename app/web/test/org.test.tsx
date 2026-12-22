@@ -67,7 +67,7 @@ function mount(path: string, over: MountOptions = {}, qc = new QueryClient({ def
       const url = String(input);
       calls.push({ url, init });
       const u = new URL(url, 'http://x');
-      if (u.pathname === '/api/meta') return Response.json(over.meta?.() ?? { timezone: null });
+      if (u.pathname === '/api/meta') return Response.json(over.meta?.() ?? { timezone: null, modules: ['projects'] });
       if (u.pathname === '/api/org/chart') return Response.json(CHART);
       if (u.pathname === '/api/org/channels') return Response.json(CHANNELS);
       if (u.pathname.endsWith('/members')) return Response.json({ members: [{ agent_name: 'owner', can_post: true, role: 'CEO', team_slug: null, runtime: 'human' }, { agent_name: 'atlas', can_post: true, role: 'Head of Platform', team_slug: 'platform', runtime: 'claude-code' }] });
@@ -318,6 +318,6 @@ describe('Org page', () => {
     cleanup();
     mount('/org/live?kiosk=1');
     await screen.findByTestId('kiosk');
-    expect(screen.getByText('Argo · company board')).toBeTruthy();
+    expect(screen.getByText('Company board')).toBeTruthy();
   });
 });

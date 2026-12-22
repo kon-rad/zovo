@@ -66,17 +66,17 @@ describe('env and unit generation (pure)', () => {
 
   it('renders every former deploy unit pair from manifests or the base table', () => {
     expect(ALL_GENERATED_UNITS.map((u) => u.unit)).toEqual([
-      'secondbrain-roadmap-render',
-      'secondbrain-projects-render',
-      'secondbrain-areas-review',
       'secondbrain-memory-capture',
       'secondbrain-board-reclaim',
       'secondbrain-usage-sync',
       'secondbrain-credits-sync',
       'secondbrain-summarize',
-      'secondbrain-localai-pull',
-      'secondbrain-agents-sync',
       'secondbrain-map-build',
+      'secondbrain-localai-pull',
+      'secondbrain-roadmap-render',
+      'secondbrain-projects-render',
+      'secondbrain-areas-review',
+      'secondbrain-agents-sync',
       'secondbrain-metrics',
       'secondbrain-metrics-checkpoints',
       'secondbrain-livestream',

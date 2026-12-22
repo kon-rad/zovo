@@ -17,16 +17,17 @@
 import { spawnSync } from 'node:child_process';
 import { join, resolve } from 'node:path';
 import { agentClisJson, ALL_MANIFESTS, cliFor, commandsFor, unitsFor, wrapperScript, wrappersFor } from './features/registry.js';
+import { readAddonList } from './addons/list.js';
 import { moduleSet } from './modules.js';
 import { catalogEntries, extensionSettings, externalAddonStatus, liveAddonStatus } from './addons/catalog.js';
 
 const EX_USAGE = 64;
 
-/** The module set for a deploy: the core five plus whatever `--modules` (or MODULES) lists. */
+/** The module set for a deploy: core features plus whatever `--modules` (or MODULES) lists. */
 function modulesArg(argv: string[]): ReadonlySet<string> {
   const i = argv.indexOf('--modules');
   const raw = i >= 0 ? (argv[i + 1] ?? '') : (process.env.MODULES ?? '');
-  return moduleSet(raw);
+  return moduleSet(raw, process.env.VAULT_ROOT ? readAddonList(process.env.VAULT_ROOT) : []);
 }
 
 function list(argv: string[]): void {
@@ -56,6 +57,14 @@ async function run(argv: string[]): Promise<void> {
   if (!found) {
     console.error(command ? `secondbrain: no feature owns the command "${command}"` : 'secondbrain features run <command> [args...]');
     process.exit(EX_USAGE);
+  }
+  if (found.feature && ['projects', 'ring'].includes(found.feature.name)) {
+    const { config } = await import('./config.js');
+    const { installed } = await import('./official.js');
+    if (!config.modules.has(found.feature.name) || !installed.includes(found.feature.name)) {
+      console.error('Enable ' + found.feature.name + ' in Settings → Plugins and rebuild the app.');
+      process.exit(EX_USAGE);
+    }
   }
   const entry = join(import.meta.dirname, found.cli.entry);
   // The entries read process.argv themselves (and some check argv[1] to decide whether they are the
@@ -172,7 +181,11 @@ async function addon(argv: string[]): Promise<void> {
     return;
   }
 
-  const manifest = addons.find(({ name }) => name === id);
+  // Older scripts dispatch Brain Map through the addon launcher. Keep that
+  // spelling working without listing a duplicate add-on or bypassing its gate.
+  const manifest = id === 'map'
+    ? ALL_MANIFESTS.find(({ name }) => name === (verb === 'metrics' ? 'map-metrics' : 'map'))
+    : addons.find(({ name }) => name === id);
   if (!manifest || !config.modules.has(manifest.name)) {
     const detail = manifest
       ? `"${id}" is disabled. Add it to the vault's addons setting and run zovo doctor, or run zovo help for core commands.`

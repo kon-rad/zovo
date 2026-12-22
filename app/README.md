@@ -162,7 +162,7 @@ Configuration comes from the **vault-root** `.env`, never a copy inside the engi
 
 ### Modules
 
-The [seven core features](../docs/addons.md) ship with the app. Optional add-ons mount routes and navigation when enabled. This table covers both groups.
+The [core features](../docs/addons.md) ship with the app. Optional add-ons mount routes and navigation when enabled. This table covers both groups.
 
 | Module | What it adds |
 |---|---|
@@ -175,7 +175,7 @@ The [seven core features](../docs/addons.md) ship with the app. Optional add-ons
 | `observatory` | Optional evidence coverage/window/detail API and pure deterministic replay; see `docs/observatory.md` |
 | `skills` | Skill library, agent x skill assignments from a Git policy, reviewed draft/change workflow, verified per-machine deployments and acknowledgements on `/skills` (`cli-skills`); legacy behaviour until the policy says `mode: managed`; see `docs/skills.md` |
 | `summaries` | One summary per finished agent session (the Summaries tab of `/usage`, `zovo summarize`, the summarize timer); see `docs/summaries.md` |
-| `map` | A 3D brain map of the vault on `/map`, with a lean kiosk view and daily metrics |
+| `map` | A 3D brain map of the vault on `/map`, with a lean kiosk view and optional daily metrics via `map-metrics` |
 | `tv` | A player for rendered video episodes kept in the vault, on `/tv` |
 | `voice` | Read a note aloud through a local speech server (never on a server) |
 | `livestream` | A minute poller of your YouTube, Twitch and Kick channels and a public summary JSON |

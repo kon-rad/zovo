@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 
 type FileItem = { id: string; path: string };
-type Snapshot = { text: string; revision: string };
+export type Snapshot = { text: string; revision: string };
 
-async function request<T>(id = '', body?: Snapshot): Promise<T> {
+export async function request<T>(id = '', body?: Snapshot): Promise<T> {
   const response = await fetch('/api/config-files/' + id, {
     method: body ? 'PUT' : 'GET',
     headers: { 'X-Zovo-Editor': '1', 'Content-Type': 'application/json' },

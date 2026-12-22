@@ -1,7 +1,7 @@
 /**
  * Server test files that exercise an addon's own code (a module under src/addons/ or the
  * addon's own folder: skills, social, garden, warehouse, observatory, dispatch, routing,
- * classify, uploads, map, ring, localai, agents sync). The default `npm test` skips them
+ * classify, uploads, ring, localai, agents sync). The default `npm test` skips them
  * so the core gate stays short while core and addons are separated.
  *
  * Kept on purpose, not listed: the addon loader contract (addons, addon-lifecycle, settings),
@@ -22,7 +22,6 @@ export const ADDON_TEST_FILES: readonly string[] = [
   'test/garden-shelves.test.ts',
   'test/garden-wiki.test.ts',
   'test/localai.test.ts',
-  'test/map.test.ts',
   'test/media-schedule.test.ts',
   'test/observatory-db.test.ts',
   'test/observatory-paths.test.ts',

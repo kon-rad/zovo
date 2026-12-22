@@ -1,0 +1,79 @@
+.knowledge-workspace [aria-label="Vault tree"] {
+  font-size: 0.96rem;
+  line-height: 1.6;
+}
+.knowledge-workspace [aria-label="Vault tree"] :is(a, button):hover {
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+.knowledge-note {
+  overflow-wrap: anywhere;
+  padding-block: clamp(1.5rem, 4vw, 3.5rem);
+}
+.knowledge-note > header h1 {
+  font-size: clamp(1.55rem, 2.5vw, 2.1rem);
+  line-height: 1.22;
+  letter-spacing: -0.035em;
+}
+.knowledge-note > .prose {
+  font-size: 1.125rem;
+  line-height: 1.65;
+  max-width: 68ch;
+}
+.note-assignment {
+  background: var(--paper-sunk);
+  color: var(--ink);
+  border: 1px solid var(--rule);
+  border-radius: var(--control-radius);
+  padding: var(--space);
+  font-size: 1rem;
+}
+.note-assignment label {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+  font-weight: 500;
+}
+.note-assignment .workspace-field {
+  width: 100%;
+  min-width: 0;
+  font-weight: 400;
+  background: var(--paper);
+}
+.board-lane > h2 .board-status {
+  font-size: 1rem;
+  letter-spacing: -0.01em;
+}
+.board-lane > h2 > span:nth-child(2) {
+  font-weight: 500;
+  padding-inline: 0.42rem;
+  background: var(--paper);
+  border-radius: 1rem;
+}
+.board-lane .workspace-panel { overflow-wrap: anywhere; }
+.board-lane .board-card-button { line-height: 1.45; }
+.board-lane .board-card-button > div:first-child { font-size: 0.98rem; }
+.board-lane .workspace-panel:focus-within {
+  border-color: var(--accent);
+}
+.usage-workspace [role="tab"], nav[aria-label="Org"] .workspace-tab {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.72rem 0.86rem;
+  font-size: 0.96rem;
+  font-weight: 500;
+}
+.usage-workspace [role="tab"][aria-selected="true"], nav[aria-label="Org"] .workspace-tab[aria-current="page"] {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+  border-radius: var(--control-radius) var(--control-radius) 0 0;
+}
+[data-testid="org-message"] {
+  padding: 0.8em 1em;
+  border-radius: var(--control-radius);
+  line-height: 1.55;
+}
+@media (width < 48rem) {
+  .note-assignment :is(button, select, input) { min-height: 44px; }
+  .note-assignment .workspace-field { font-size: max(16px, 1rem); }
+}

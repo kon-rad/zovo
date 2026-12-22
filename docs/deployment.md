@@ -80,8 +80,8 @@ The app refuses to start in server mode without `AUTH_PASSWORD_HASH`, `AUTH_TOTP
 | `secondbrain-projects-render.timer` | Hourly | `projects` |
 | `secondbrain-areas-review.timer` | Sunday 20:00 in the vault's `timezone` (UTC when unset) | `projects` |
 | `secondbrain-map-build.timer` | Hourly at :20 | `map` |
-| `secondbrain-metrics.timer` | Daily 00:30 UTC | `map` |
-| `secondbrain-metrics-checkpoints.timer` | Hourly at :45 | `map` |
+| `secondbrain-metrics.timer` | Daily 00:30 UTC | `map-metrics` |
+| `secondbrain-metrics-checkpoints.timer` | Hourly at :45 | `map-metrics` |
 | `secondbrain-livestream.timer` | Every minute | `livestream` |
 | `secondbrain-localai-pull.timer` | Every 5 minutes | `localai` |
 | `secondbrain-embed.timer` | Daily 02:30 UTC | `DEPLOY_EMBED=1` |

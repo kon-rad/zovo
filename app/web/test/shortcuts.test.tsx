@@ -128,7 +128,7 @@ describe('shortcuts in the app', () => {
     const list = screen.getByRole('dialog', { name: 'Keyboard shortcuts' });
     expect(list.textContent).toContain('Agents');
     expect(list.textContent).toContain('TV, full screen');
-    expect(list.textContent).not.toContain('Brain map');
+    expect(list.textContent).not.toContain('Brain Map');
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
   });

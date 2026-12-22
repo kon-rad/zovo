@@ -76,7 +76,7 @@ When the result arrives, inspect the evidence and give Sage a separate review ca
 | Change teams, reporting lines and permissions | [Organization](docs/agent-company.md) · `zovo org agents` |
 | Read conversations or send a handoff | [Messages](docs/agent-company.md#the-message-board) · `zovo msg read` |
 | See assignments, blockers and evidence | [Board](docs/kanban-board.md) · `zovo board list` |
-| Check progress across projects | [Tracker](docs/modules.md#projects) · `zovo projects report` |
+| Check progress across projects (optional plugin) | [Tracker](docs/modules.md#projects) · `zovo projects report` |
 | Recover a decision and its source | [Memory](docs/memory.md) · `zovo memory recall "setup guide"` |
 | Check a machine or inspect usage | [Hosts](docs/hosts-and-commands.md) · `zovo host status` · `zovo usage status` |
 | Discover optional tools | [Add-ons](docs/addons.md) · `zovo addon list` |

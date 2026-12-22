@@ -18,15 +18,15 @@ export interface Shortcut {
 }
 
 export const SHORTCUTS: Shortcut[] = [
-  { code: 'KeyB', to: '/', label: 'Browse' },
+  { code: 'KeyB', to: '/', label: 'Knowledge Base' },
   { code: 'KeyT', to: '/tv', label: 'TV', module: 'tv', kiosk: '/tv?kiosk=1' },
   { code: 'KeyA', to: '/agents', label: 'Agents', module: 'agents' },
   { code: 'KeyO', to: '/org', label: 'Org', module: 'org' },
   { code: 'KeyN', to: '/board', label: 'Board', module: 'board' },
   { code: 'KeyL', to: '/org/live', label: 'Org live feed', module: 'org', kiosk: '/org/live?kiosk=1' },
   { code: 'KeyP', to: '/projects', label: 'Projects', module: 'projects' },
-  { code: 'KeyM', to: '/map', label: 'Brain map', module: 'map', kiosk: '/map?kiosk=1' },
-  { code: 'KeyU', to: '/usage', label: 'Usage', module: 'usage' },
+  { code: 'KeyM', to: '/map', label: 'Brain Map', module: 'map', kiosk: '/map?kiosk=1' },
+  { code: 'KeyU', to: '/usage', label: 'Usage & Sessions', module: 'usage' },
   { code: 'KeyG', to: '/media', label: 'Media', module: 'media' },
   { code: 'KeyC', to: '/cron', label: 'Cron', module: 'agents' },
   { code: 'KeyR', to: '/ring', label: 'Ring', module: 'ring' },

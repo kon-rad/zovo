@@ -13,7 +13,7 @@ For a shorter path, [set up the starter team](02-set-up-your-vault.md) and [assi
 | 3 | The app: index, keyword and semantic search, the editor | 10 min |
 | 4 | Your rules, your first skill, your guard rules | 15 min |
 | 5 | One agent (Claude Code) working under them | 5 min |
-| 6 | Inspect the seven core features | 5 min |
+| 6 | Inspect the core features | 5 min |
 | 7 | The company defined: owner, a lead, a coder, a reviewer, two teams | 20 min |
 | 8 | Each agent's identity and the protocol it follows | 10 min |
 | 9 | Wakes turned into runs: a dispatcher | 20 min to 1 hour |

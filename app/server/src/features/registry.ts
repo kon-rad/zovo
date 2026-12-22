@@ -6,21 +6,21 @@
  */
 import { ADDON_MANIFESTS } from '../addons/registry.js';
 import board from './board/manifest.js';
+import map from './map/manifest.js';
 import memory from './memory/manifest.js';
 import nodes from './nodes/manifest.js';
 import org from './org/manifest.js';
-import projects from './projects/manifest.js';
 import summaries from './summaries/manifest.js';
 import type { FeatureCli, FeatureManifest, FeatureNav } from './types.js';
 import usage from './usage/manifest.js';
 
 /** The core features: they ship on in every vault, and their routes live under ./index.ts. */
-export const MANIFESTS: readonly FeatureManifest[] = [projects, memory, org, board, usage, summaries, nodes];
+export const MANIFESTS: readonly FeatureManifest[] = [memory, org, board, usage, summaries, nodes, map];
 
 /**
  * Core features plus addons: what `secondbrain features`, the launcher, deploy.sh,
  * doctor and `secondbrain plan|apply` read. An addon appears here only when its module
- * is on (see `enabledManifests`), so a fresh vault sees the core five alone.
+ * is on (see `enabledManifests`), so a fresh vault sees only core features.
  */
 export const ALL_MANIFESTS: readonly FeatureManifest[] = [...MANIFESTS, ...ADDON_MANIFESTS];
 

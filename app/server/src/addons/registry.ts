@@ -20,8 +20,9 @@ import fund from './fund/manifest.js';
 import garden from './garden/manifest.js';
 import improve from './improve/manifest.js';
 import livestream from './livestream/manifest.js';
-import map from './map/manifest.js';
+import mapMetrics from './map-metrics/manifest.js';
 import media from './media/manifest.js';
+import projects from '../features/projects/manifest.js';
 import ring from './ring/manifest.js';
 import routing from './routing/manifest.js';
 import social from './social/manifest.js';
@@ -34,9 +35,10 @@ import skills from './skills/manifest.js';
 
 export const ADDON_MANIFESTS: readonly FeatureManifest[] = [
   localai,
+  projects,
   ring,
   agents,
-  map,
+  mapMetrics,
   tv,
   voice,
   livestream,

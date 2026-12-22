@@ -42,6 +42,7 @@ function mount(path: string, brands: MediaBrandResult[] = [BRAND, BROKEN]) {
     const u = String(url);
     calls.push({ url: u, method: init?.method ?? 'GET' });
     const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+    if (u.includes('/api/meta')) return reply({ modules: ['projects'] });
     if (u.includes('/api/media/brands/argo/calendar')) return reply(CAL);
     if (u.includes('/api/media/brands')) return reply({ brands });
     if (u.includes('/api/board/cards')) return reply({ cards: [{ id: 't_0944bc6c', title: 'Publish the reel', status: 'review' }] });
