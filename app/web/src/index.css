@@ -17,18 +17,21 @@
 :root {
   font-size: 87.5%;
   --space: 12px;
-  --control-radius: 9px;
-  --panel-shadow: 0 1px 2px #18181b14;
-  --ink: #18181b;
-  --ink-dim: #62626c;
-  --ink-faint: #6e6e79;
-  --paper: #ffffff;
-  --paper-sunk: #fafafa;
-  --rule: #e4e4e7;
-  --accent: #2563c7;
-  --focus-ring: #7054d5;
-  --action: #27272a;
-  --action-ink: #ffffff;
+  --control-radius: 4px;
+  --panel-shadow: 0 1px 2px #0f172a12;
+  --ink: #0f172a;
+  --ink-dim: #475569;
+  --ink-faint: #64748b;
+  --paper: #f8fafc;
+  --paper-sunk: #f1f5f9;
+  --rule: #cbd5e1;
+  --accent: #0284c7;
+  --focus-ring: #38bdf8;
+  --action: #0f172a;
+  --action-ink: #f8fafc;
+  --telemetry-ok: #16a34a;
+  --telemetry-warn: #d97706;
+  --telemetry-err: #dc2626;
   /* Charts (Ring page). One blue ramp, validated with dataviz validate_palette.js --ordinal. */
   --chart-bar: #2a78d6;
   --chart-line: #2a78d6;
@@ -43,17 +46,20 @@
   color-scheme: light;
 
   @variant dark {
-    --ink: #f6f6f7;
-    --ink-dim: #adadb7;
-    --ink-faint: #91919e;
-    --paper: #18181b;
-    --paper-sunk: #111113;
-    --rule: #34343a;
-    --accent: #86bafe;
-    --focus-ring: #ad9bff;
-    --action: #f4f4f5;
-    --action-ink: #18181b;
-    --panel-shadow: 0 1px 3px #0006;
+    --ink: #e2e8f0;
+    --ink-dim: #94a3b8;
+    --ink-faint: #64748b;
+    --paper: #0b0e14;
+    --paper-sunk: #111622;
+    --rule: #1e293b;
+    --accent: #38bdf8;
+    --focus-ring: #38bdf8;
+    --action: #e2e8f0;
+    --action-ink: #0b0e14;
+    --panel-shadow: 0 2px 6px #00000066;
+    --telemetry-ok: #22c55e;
+    --telemetry-warn: #f59e0b;
+    --telemetry-err: #ef4444;
     --claude: #e08a5f;
     --hermes: #4cc2ad;
     --warn: #ffc077;

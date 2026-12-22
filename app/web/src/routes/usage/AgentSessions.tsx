@@ -50,9 +50,9 @@ function Row({ s, tz }: { s: AgentSessionRow; tz: string }) {
   const persona = personaLabel(s);
   const ctx = contextLabel(s);
   return (
-    <tr className="border-t border-[var(--rule)] align-top">
-      <td className="whitespace-nowrap tabular-nums" title={s.started_at ? `${s.started_at} (${tz})` : 'start not recorded'}>{s.started_at ? startedStamp(s.started_at, tz) : <span className={dim}>unknown</span>}</td>
-      <td className="whitespace-nowrap tabular-nums" title="elapsed from the first to the last recorded step, not time spent working">{dur ?? <span className={dim}>-</span>}</td>
+    <tr className="border-t border-[var(--rule)] align-top transition-colors hover:bg-[var(--paper-sunk)]">
+      <td className="whitespace-nowrap font-mono text-xs tabular-nums" title={s.started_at ? `${s.started_at} (${tz})` : 'start not recorded'}>{s.started_at ? startedStamp(s.started_at, tz) : <span className={dim}>unknown</span>}</td>
+      <td className="whitespace-nowrap font-mono text-xs tabular-nums" title="elapsed from the first to the last recorded step, not time spent working">{dur ?? <span className={dim}>-</span>}</td>
       <td>{s.host}</td>
       <td>{s.session_type && s.session_type !== 'unknown' ? s.session_type : <span className={dim} title="nothing recorded how this session was started">unknown</span>}
         {s.runtime_entrypoint ? <div className="text-xs text-[var(--ink-dim)]">runtime: {s.runtime_entrypoint}</div> : null}
@@ -128,40 +128,69 @@ export default function AgentSessions({ from, to, tz }: { from: string; to: stri
     return visible;
   };
 
+  const sessions = list.data?.sessions ?? [];
+  const pageTokens = sessions.reduce((acc, s) => acc + s.input + s.cache_write + s.cache_read + s.output, 0);
+  const pageTools = sessions.reduce((acc, s) => acc + s.tool_calls, 0);
+  const pageErrors = sessions.reduce((acc, s) => acc + s.errors, 0);
+
   return (
-    <section>
-      <h2 className="text-sm font-semibold">Sessions</h2>
-      <p className="text-xs text-[var(--ink-dim)]">Every Claude Code, Codex, Hermes, zen-agent and Antigravity (agy) session on every machine, Telegram chats included (filter by type or bot persona). Times are {tz}. Open one to read its prompts, thinking, tool calls and responses.</p>
-      <div className="my-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-        <label className="flex items-center gap-1">From <input aria-label="Sessions from" type="datetime-local" className="rounded border border-[var(--rule)] bg-[var(--paper)] px-1 py-0.5" value={localDateTime(sp.get('sessionFrom') ?? from, tz)} onChange={(e) => dateTime('sessionFrom', e.target.value)} /></label>
-        <label className="flex items-center gap-1">To <input aria-label="Sessions to" type="datetime-local" className="rounded border border-[var(--rule)] bg-[var(--paper)] px-1 py-0.5" value={localDateTime(sp.get('sessionTo') ?? to, tz)} onChange={(e) => dateTime('sessionTo', e.target.value)} /></label>
-        {(rangeError || invalidRange) && <span role="alert" className="text-red-600">{rangeError || 'Invalid bookmarked date range. Choose valid dates or reset filters.'}</span>}
+    <section className="space-y-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <div>
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--ink)]">Sessions Telemetry</h2>
+          <p className="text-xs text-[var(--ink-dim)]">Execution traces across all runtimes and hosts · {tz}</p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div className="rounded border border-[var(--rule)] bg-[var(--paper-sunk)] px-3 py-2">
+          <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-faint)]">Sessions</div>
+          <div className="mt-0.5 font-mono text-lg font-semibold tabular-nums">{total.toLocaleString()}</div>
+        </div>
+        <div className="rounded border border-[var(--rule)] bg-[var(--paper-sunk)] px-3 py-2">
+          <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-faint)]">Page Tokens</div>
+          <div className="mt-0.5 font-mono text-lg font-semibold tabular-nums">{formatTokens(pageTokens)}</div>
+        </div>
+        <div className="rounded border border-[var(--rule)] bg-[var(--paper-sunk)] px-3 py-2">
+          <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-faint)]">Tool Calls</div>
+          <div className="mt-0.5 font-mono text-lg font-semibold tabular-nums">{pageTools.toLocaleString()}</div>
+        </div>
+        <div className="rounded border border-[var(--rule)] bg-[var(--paper-sunk)] px-3 py-2">
+          <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-faint)]">Errors</div>
+          <div className={`mt-0.5 font-mono text-lg font-semibold tabular-nums ${pageErrors > 0 ? 'text-[var(--telemetry-err)]' : ''}`}>{pageErrors.toLocaleString()}</div>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded border border-[var(--rule)] bg-[var(--paper-sunk)] p-2.5 text-xs">
+        <label className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-[var(--ink-dim)]">From <input aria-label="Sessions from" type="datetime-local" className="rounded border border-[var(--rule)] bg-[var(--paper)] px-1.5 py-0.5 font-mono text-xs text-[var(--ink)]" value={localDateTime(sp.get('sessionFrom') ?? from, tz)} onChange={(e) => dateTime('sessionFrom', e.target.value)} /></label>
+        <label className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-[var(--ink-dim)]">To <input aria-label="Sessions to" type="datetime-local" className="rounded border border-[var(--rule)] bg-[var(--paper)] px-1.5 py-0.5 font-mono text-xs text-[var(--ink)]" value={localDateTime(sp.get('sessionTo') ?? to, tz)} onChange={(e) => dateTime('sessionTo', e.target.value)} /></label>
+        {(rangeError || invalidRange) && <span role="alert" className="text-[var(--telemetry-err)]">{rangeError || 'Invalid bookmarked date range. Choose valid dates or reset filters.'}</span>}
         <form onSubmit={(e) => { e.preventDefault(); update((n) => { if (q.trim()) n.set('s_q', q.trim()); else n.delete('s_q'); }); }}>
-          <input aria-label="Search sessions" className="rounded border border-[var(--rule)] bg-[var(--paper)] px-2 py-0.5" placeholder="search text or session ID"
+          <input aria-label="Search sessions" className="rounded border border-[var(--rule)] bg-[var(--paper)] px-2 py-0.5 font-mono text-xs text-[var(--ink)]" placeholder="search text or session ID"
             value={q} onChange={(e) => setQ(e.target.value)} />
         </form>
         {DIMS.map((d) => (
-          <label key={d} className="flex items-center gap-1">{DIM_LABELS[d]}
-            <select aria-label={`Filter by ${DIM_LABELS[d]}`} className="max-w-48 rounded border border-[var(--rule)] bg-[var(--paper)] px-1 py-0.5" value={filters[d]?.join(',') ?? ''} onChange={(e) => choose(d, e.target.value)}>
+          <label key={d} className="flex items-center gap-1 text-[11px] uppercase tracking-wider text-[var(--ink-dim)]">{DIM_LABELS[d]}
+            <select aria-label={`Filter by ${DIM_LABELS[d]}`} className="max-w-44 rounded border border-[var(--rule)] bg-[var(--paper)] px-1.5 py-0.5 text-xs normal-case tracking-normal text-[var(--ink)]" value={filters[d]?.join(',') ?? ''} onChange={(e) => choose(d, e.target.value)}>
               <option value="">All</option>
               {(filters[d]?.length ?? 0) > 1 && <option value={filters[d]!.join(',')}>{filters[d]!.join(', ')} (selected)</option>}
               {optionsFor(d).map((f) => <option key={f.value} value={f.value}>{f.value} ({f.n})</option>)}
             </select>
           </label>
         ))}
-        <label className="flex items-center gap-1"><input type="checkbox" checked={!!filters.cron} onChange={(e) => flag('s_cron', e.target.checked)} />cron jobs</label>
-        <label className="flex items-center gap-1"><input type="checkbox" checked={!!filters.errors} onChange={(e) => flag('s_errors', e.target.checked)} />with errors</label>
-        <label className="flex items-center gap-1"><input type="checkbox" checked={!!filters.subagents} onChange={(e) => flag('s_sub', e.target.checked)} />subagents as rows</label>
-        <button type="button" className="underline" onClick={reset}>Reset filters</button>
+        <label className="flex items-center gap-1 text-[var(--ink-dim)]"><input type="checkbox" checked={!!filters.cron} onChange={(e) => flag('s_cron', e.target.checked)} />cron</label>
+        <label className="flex items-center gap-1 text-[var(--ink-dim)]"><input type="checkbox" checked={!!filters.errors} onChange={(e) => flag('s_errors', e.target.checked)} />errors</label>
+        <label className="flex items-center gap-1 text-[var(--ink-dim)]"><input type="checkbox" checked={!!filters.subagents} onChange={(e) => flag('s_sub', e.target.checked)} />subagents</label>
+        <button type="button" className="ml-auto rounded border border-[var(--rule)] bg-[var(--paper)] px-2 py-0.5 text-[11px] uppercase tracking-wider hover:border-[var(--accent)]" onClick={reset}>Reset</button>
       </div>
       <DataTable label="Sessions" phone="cards" className="w-full text-sm">
-        <thead className="text-left text-xs text-[var(--ink-dim)]"><tr>
-          <th title={`YYYYMMDD HH:mm, ${tz}`}>Started</th><th>Duration</th><th>Machine</th><th>Type</th><th>Bot persona</th><th>Agent</th><th>Session</th><th>Ticket</th><th>Model</th><th className="text-right">Steps</th>
+        <thead className="border-y border-[var(--rule)] bg-[var(--paper-sunk)] text-left text-[11px] uppercase tracking-wider text-[var(--ink-dim)]"><tr>
+          <th className="py-1.5" title={`YYYYMMDD HH:mm, ${tz}`}>Started</th><th>Duration</th><th>Machine</th><th>Type</th><th>Bot persona</th><th>Agent</th><th>Session</th><th>Ticket</th><th>Model</th><th className="text-right">Steps</th>
           <th className="text-right">Tool calls</th><th className="text-right" title="summed over every call">Tokens in / out</th><th className="text-right" title="input + cache write + cache read + output">Total</th><th className="text-right">Context</th><th className="text-right">USD (Hermes)</th><th className="text-right">Subagents</th>
         </tr></thead>
         <tbody>
-          {(list.data?.sessions ?? []).map((s) => <Row key={s.id} s={s} tz={tz} />)}
-          {list.data && total === 0 && <tr><td colSpan={16} className="py-2 text-xs text-[var(--ink-faint)]">No sessions in this range.</td></tr>}
+          {sessions.map((s) => <Row key={s.id} s={s} tz={tz} />)}
+          {list.data && total === 0 && <tr><td colSpan={16} className="py-3 text-center text-xs text-[var(--ink-faint)]">No sessions in this range.</td></tr>}
         </tbody>
       </DataTable>
       {list.isError && <p className="text-xs text-red-600">Could not load sessions: {(list.error as Error).message}</p>}

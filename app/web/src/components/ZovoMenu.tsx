@@ -1,12 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 
-export function ZovoLinks({ mobile = false }: { mobile?: boolean }) {
+export function ZovoLinks({ mobile: _mobile = false }: { mobile?: boolean }) {
   return <nav aria-label="Zovo" className="zovo-links">
     <Link to="/settings">Settings</Link>
     <Link to="/config">Config</Link>
-    <a href="https://github.com/kon-rad/zovo" target="_blank" rel="noreferrer">GitHub</a>
-    <a href="https://kon-rad.github.io/zovo/" target="_blank" rel="noreferrer">{mobile ? 'Zovo Docs' : 'Docs'}</a>
   </nav>;
 }
 
