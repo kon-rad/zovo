@@ -314,6 +314,18 @@ describe('ticket numbers and project tags', () => {
   const app = () => createApp({ modules: ALL_MODULES, board: { owner: 'owner' } });
   const ids = (cs: { id: string }[]): string[] => cs.map((c) => c.id);
 
+  it('replays concurrent owner note assignments without a second card or wake', async () => {
+    const payload = { title: 'Review checklist', body: 'Source note: [[Checklist.md]]', assignee: 'rune', requestKey: 'c5'.repeat(16) };
+    const send = () => request(app()).post('/api/board/cards').send(payload);
+    const responses = await Promise.all([send(), send()]);
+    expect(responses.map((r) => r.status).sort()).toEqual([200, 201]);
+    const id = responses[0]!.body.card.id;
+    expect(responses[1]!.body.card.id).toBe(id);
+    expect((await send().expect(200)).body.card.id).toBe(id);
+    expect((await getCard(id)).events.filter((event) => event.kind === 'created')).toHaveLength(1);
+    await request(app()).post('/api/board/cards').send({ ...payload, requestKey: 'bad' }).expect(400);
+  });
+
   it('keeps the optional Cybazaar job source through the create and read API', async () => {
     const made = await request(app()).post('/api/board/cards').send({ title: 'Client reel', contract: { objective: 'Make reel', cybazaarJobId: 'market-job-42', deskJobRef: 'arkiv:test/job-42' } }).expect(201);
     expect(made.body.card.contract.cybazaarJobId).toBe('market-job-42');

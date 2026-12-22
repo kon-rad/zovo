@@ -11,7 +11,7 @@ export interface BoardAssignmentInput {
 }
 
 export type BoardCreateInput = BoardAssignmentInput &
-  Pick<CreateTaskOpts, 'title' | 'body' | 'contract' | 'board' | 'priority' | 'kind' | 'deps'> &
+  Pick<CreateTaskOpts, 'fixedCardId' | 'title' | 'body' | 'contract' | 'board' | 'priority' | 'kind' | 'deps'> &
   { assignee?: string | null };
 
 async function assignmentFields(input: BoardAssignmentInput, warn?: (line: string) => void) {
@@ -28,6 +28,7 @@ export async function createBoardTask(caller: Agent, input: BoardCreateInput, ru
   return createTask(caller, {
     ...(await assignmentFields(input, warn)),
     assignee: input.assignee ?? null,
+    fixedCardId: input.fixedCardId,
     title: input.title,
     body: input.body,
     contract: input.contract,

@@ -1,9 +1,8 @@
 import type { FeatureContext, FeatureRoute } from '../features/types.js';
 import { addonRoutesFor, composeAddonFeatures } from './runtime.js';
 import { routes as localai } from './localai/routes.js';
-import { routes as ring } from './ring/routes.js';
+import { ring, projects } from '../official.js';
 import { routes as agents } from './agents/routes.js';
-import { routes as map } from './map/routes.js';
 import { routes as tv } from './tv/routes.js';
 import { routes as media } from './media/routes.js';
 import { routes as uploads } from './uploads/routes.js';
@@ -24,7 +23,7 @@ export { bootAddons, closeAddons } from './runtime.js';
  * The production entry point loads only enabled factories, without importing this facade.
  */
 export const ADDON_FEATURES = composeAddonFeatures({
-  localai, ring, agents, map, tv, media, uploads, social,
+  localai, projects, ring, agents, tv, media, uploads, social,
   fund, chat, voice, warehouse, skills, observatory, desk,
 });
 

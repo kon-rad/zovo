@@ -1,3 +1,4 @@
+import { WorkspaceIcon } from './WorkspaceNav.js';
 import { ZovoLinks } from './ZovoMenu.js';
 import { useEffect, useId, useRef, type RefObject } from 'react';
 import { Link, useLocation } from 'react-router-dom';
@@ -46,6 +47,7 @@ export default function MobileMenu({
   search,
   footer,
   opener,
+  initialFocus,
 }: {
   id: string;
   sections: [string, NavItem[]][];
@@ -57,6 +59,7 @@ export default function MobileMenu({
   footer: React.ReactNode;
   /** The menu button: focus goes back to it when the menu closes. */
   opener?: RefObject<HTMLElement | null>;
+  initialFocus?: RefObject<HTMLElement | null> | undefined;
 }) {
   const { pathname, search: query } = useLocation();
   // One current page at most: a note open under a Docs folder marks Docs, not Browse as well.
@@ -88,11 +91,15 @@ export default function MobileMenu({
         (e.shiftKey ? last : first).focus();
       }
     };
+    const desktop = window.matchMedia?.('(min-width: 48rem)');
+    const resize = () => { if (desktop.matches) onClose(); };
+    desktop?.addEventListener?.('change', resize);
     document.addEventListener('keydown', onKey);
     // Keep the page behind from scrolling under the open menu.
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => {
+      desktop?.removeEventListener?.('change', resize);
       document.removeEventListener('keydown', onKey);
       document.body.style.overflow = prev;
     };
@@ -102,10 +109,10 @@ export default function MobileMenu({
   // the keyboard) and back to the menu button when it closes.
   useEffect(() => {
     if (!open) return;
-    closeRef.current?.focus();
+    (initialFocus?.current ?? closeRef.current)?.focus();
     const back = opener?.current;
     return () => back?.focus();
-  }, [open, opener]);
+  }, [open, opener, initialFocus]);
 
   if (!open) return null;
   return (
@@ -132,7 +139,6 @@ export default function MobileMenu({
           </button>
         </div>
         <div>{search}</div>
-        <ZovoLinks mobile />
         <nav aria-label="Sections" className="flex flex-col gap-3">
           {sections.map(([label, items], n) => (
             <div key={label}>
@@ -152,7 +158,7 @@ export default function MobileMenu({
                         aria-current={i === here ? 'page' : undefined}
                         className={`flex min-h-11 items-center rounded px-2 text-base ${i === here ? 'bg-[var(--paper-sunk)] font-medium text-[var(--ink)]' : 'text-[var(--ink-dim)]'}`}
                       >
-                        {i.label}
+                        {n === 0 && <span className="mr-3"><WorkspaceIcon path={i.to} /></span>}{i.label}
                       </Link>
                     )}
                   </li>
@@ -161,6 +167,7 @@ export default function MobileMenu({
             </div>
           ))}
         </nav>
+        <ZovoLinks mobile />
         <div className="mt-auto flex flex-col gap-2 border-t border-[var(--rule)] pt-3">{footer}</div>
       </div>
     </div>

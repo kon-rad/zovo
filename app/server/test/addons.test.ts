@@ -5,7 +5,7 @@ import { ADDON_MODULES, CORE_MODULES, MODULE_NAMES, isCoreModule, moduleSet } fr
 
 /**
  * Phase 5 (card t_feec76b8): the non-core modules are addons. Each has a manifest under
- * `server/src/addons/<name>/`, the core five are always on, and an addon turns on only
+ * `server/src/addons/<name>/`, core features are always on, and an addon turns on only
  * when the vault lists it, taking its routes, timers and CLI with it.
  */
 describe('addons', () => {
@@ -21,10 +21,19 @@ describe('addons', () => {
     expect(overlap).toEqual([]);
     expect([...MODULE_NAMES]).toEqual([...CORE_MODULES, ...ADDON_MODULES]);
     expect(isCoreModule('board')).toBe(true);
-    expect(isCoreModule('map')).toBe(false);
+    expect(isCoreModule('map')).toBe(true);
   });
 
-  it('a fresh vault gets the core five and no addon timer or wrapper', () => {
+  it('schedules layout only by default and preserves explicit map schedules on upgrade', () => {
+    const mapJobs = (modules: ReadonlySet<string>) => unitsFor(modules).filter((unit) => /^secondbrain-(map|metrics)/.test(unit));
+    expect(mapJobs(moduleSet(''))).toEqual(['secondbrain-map-build']);
+    const legacy = ['secondbrain-map-build', 'secondbrain-metrics', 'secondbrain-metrics-checkpoints'];
+    expect(mapJobs(moduleSet('map'))).toEqual(legacy);
+    expect(mapJobs(moduleSet('', ['map']))).toEqual(legacy);
+    expect(mapJobs(moduleSet('map', ['map-metrics']))).toEqual(legacy);
+  });
+
+  it('a fresh vault gets the core features and no addon timer or wrapper', () => {
     const fresh = moduleSet('');
     expect([...fresh]).toEqual([...CORE_MODULES]);
     expect(enabledManifests(fresh).every((m) => m.core)).toBe(true);

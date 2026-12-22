@@ -1,0 +1,94 @@
+.workspace-skip {
+  position: fixed;
+  top: .5rem;
+  left: .5rem;
+  z-index: 100;
+  padding: .8rem 1.25rem;
+  border-radius: var(--control-radius);
+  background: var(--action);
+  color: var(--action-ink);
+}
+.workspace-skip:not(:focus) { transform: translateY(-150%); }
+
+.workspace-rail {
+  display: none;
+  flex: 0 0 15.5rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  background: var(--paper-sunk);
+  border-right: 1px solid var(--rule);
+  padding: var(--space) .65rem 1.25rem;
+}
+@media (min-width: 48rem) {
+  .workspace-rail { display: block; }
+  .app-header form { min-width: min(15rem, 35vw); }
+}
+
+.workspace-rail section + section {
+  border-top: 1px solid var(--rule);
+  margin-top: var(--space);
+  padding-top: var(--space);
+}
+.rail-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--ink-faint);
+  min-height: 2rem;
+  padding-inline: .8rem .25rem;
+}
+.rail-heading h2 {
+  font-size: .78rem;
+  font-weight: 650;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.rail-heading button {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: var(--control-radius);
+}
+.rail-link {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  padding: .55rem .75rem;
+  margin-block: .18rem;
+  min-height: 2.65rem;
+  width: 100%;
+  color: var(--ink-dim);
+  border-radius: var(--control-radius);
+  text-align: left;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.rail-link svg { flex: none; }
+.workspace-rail section:first-child .rail-link {
+  font-weight: 550;
+  color: var(--ink);
+  min-height: 2.9rem;
+}
+.rail-link:hover, .rail-heading button:hover {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+.workspace-rail .rail-link[aria-current="page"] {
+  color: color-mix(in srgb, var(--accent) 78%, var(--ink));
+  background: color-mix(in srgb, var(--accent) 11%, transparent);
+  font-weight: 650;
+}
+.workspace-rail :focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+.workspace-rail[data-collapsed="true"] {
+  flex-basis: 4.25rem;
+  padding-inline: .5rem;
+}
+.workspace-rail[data-collapsed="true"] :is(.rail-heading,.rail-link) {
+  justify-content: center;
+  padding-inline: 0;
+}

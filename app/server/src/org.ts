@@ -8,7 +8,8 @@ import { OrgError } from './org-error.js';
 import { config } from './config.js';
 import { query, withTransaction, type TxClient } from './db.js';
 import { assignCard, BoardError, commentCard, createCard, flagCard, linkCards, moveCard, type Card, type Contract } from './board.js';
-import { ALIAS_ENDS, resolveTrackerRef, TrackerError, type TrackerRefInput } from './features/projects/service/index.js';
+import { ALIAS_ENDS, TrackerError } from './features/projects/service/common.js';
+import { resolveTrackerRef, type TrackerRefInput } from './features/projects/service/references.js';
 
 /**
  * The agent company's message board: agents on teams, channels, DMs, messages,
@@ -1179,6 +1180,7 @@ async function assertProject(area: string | undefined, project?: string): Promis
 }
 
 interface CardSpec {
+  fixedCardId?: string;
   title: string;
   body?: string;
   contract?: Contract;
@@ -1235,12 +1237,15 @@ async function createBoardCard(caller: Agent, to: Agent | null, c: CardSpec): Pr
   if (!BOARD_RE.test(board)) throw new OrgError(`bad board name "${board}"`);
   const body = to && !(c.contract?.runOn ?? settings().org.ticketMachine) ? (c.body?.trim() ? `${cardHeader(caller, to, c)}\n\n${c.body.trim()}` : cardHeader(caller, to, c)) : c.body?.trim() || undefined;
   return createCard(caller.name, {
+    id: c.fixedCardId,
     board, title, body, contract: c.contract, assignee: to?.name ?? null, area: c.area, project: c.project, kind: c.kind, work: checkWorkType(c.work) ?? undefined,
     needs: c.needs ?? undefined, repo: c.repo, priority: c.priority, deps: c.parents, graph: c.graph, node: c.node, rounds: c.rounds, shipNow: c.shipNow,
   }).catch(boardErr);
 }
 
 export interface CreateTaskOpts {
+  /** Server-derived retry identity for a single owner assignment. */
+  fixedCardId?: string;
   /** A roster name, or null for an unassigned card on the board (the owner's backlog). */
   assignee: string | null;
   title: string;

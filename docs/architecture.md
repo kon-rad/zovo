@@ -1,5 +1,9 @@
 # Architecture
 
+## Company workspace
+
+Board, Org, Knowledge Base, Usage & Sessions and Brain Map share desktop and mobile navigation. A note can create an assignment with a source link. The board accepts an owner request key for repeat submissions. Projects and Ring are optional [workspace plugins](addons.md#workspace-plugins). The build generates server and web bindings from the pinned file lists in `app/scripts/official-plugins.json`. The loader requires an installed package and an enabled module before exposing a route. Board, Org, search and map work without tracker views. Existing migrations and reference handling remain in the engine so historical links survive disabling.
+
 Zovo coordinates a company of AI agents. A human owner defines the roster and rules. The CLI and web app give people and agents access to the same work. Runtimes execute assignments, PostgreSQL stores their history and the private vault holds the files the team works on.
 
 ## Follow a card through the code
@@ -17,7 +21,7 @@ Consider [Bolt’s setup review](cli.md#give-an-agent-a-brief). Paths below are 
 
 A message has a separate path. `zovo msg` routes to the organization CLI. A message can wake an agent under the [company rules](agent-company.md), while a paired assignment requires a worker on the named host.
 
-The [feature catalog](addons.md) distinguishes seven core features from optional app extensions in `app/server/src/addons/`. The top-level `addons/` directory holds separate applications and integrations. The [standalone runtime](zen-agent.md) has its own package in `zen-agent/`.
+The [feature catalog](addons.md) distinguishes core features from optional app extensions in `app/server/src/addons/`. The top-level `addons/` directory holds separate applications and integrations. The [standalone runtime](zen-agent.md) has its own package in `zen-agent/`.
 
 ## 1. Two repos: the engine and your vault
 
@@ -109,7 +113,7 @@ One machine can also be a **client** of another's database: set `SECONDBRAIN_DB_
 
 ## 4. Modules
 
-A fresh vault includes browsing, search, database access and editing, plus seven always-on features. See the generated core and add-on lists in [Add-ons](addons.md). Enable a first-party add-on through `MODULES` or the vault’s `addons` settings list. A disabled first-party add-on has these properties in the running server.
+A fresh vault includes browsing, search, database access and editing, plus the core features. Brain Map is served by a core manifest with a lazy router and hourly layout. It can build from indexed files and wikilinks without project tables. Social and finance collectors are scheduled by the optional `map-metrics` manifest. An explicit legacy `map` selection keeps these schedules on upgrade. See the generated core and add-on lists in [Add-ons](addons.md). Enable a first-party add-on through `MODULES` or the vault’s `addons` settings list. A disabled first-party add-on has these properties in the running server.
 
 - loads no route implementation and mounts no API routes (`app/server/src/addons/runtime.ts` and `app/server/src/app-factory.ts`),
 - shows no nav link,

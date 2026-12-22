@@ -1,3 +1,4 @@
+import { installed } from './official.js';
 import { configEditor } from './config-editor.js';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -22,7 +23,7 @@ import { errorHandlerFor } from './routes/http.js';
 import type { HubOptions } from './routes/hub.js';
 import { knowledgeTokenGate } from './auth/knowledgeToken.js';
 import { rawRouter } from './routes/raw.js';
-import type { RingRouterOptions } from './routes/ring.js';
+import type { RingRouterOptions } from './addons/ring/options.js';
 import { runsRouter } from './routes/runs.js';
 import { searchRouter, type ProviderFactory } from './routes/search.js';
 import type { InstagramUnifiedOptions } from './metrics/social/unified.js';
@@ -118,7 +119,11 @@ export function contentSecurityPolicy(connectOrigins: string[] = []): string {
 export function createAppWithAddons(addons: readonly AddonFeature[], opts: AppOptions = {}): express.Express {
   const vaultRoot = opts.vaultRoot ?? config.vaultRoot;
 
-  const modules = opts.modules ?? config.modules;
+  const modules = new Set(opts.modules ?? config.modules);
+  // Saving settings before a rebuild must never take the core server offline.
+  for (const id of ['projects', 'ring'] as const) {
+    if (!installed.includes(id)) modules.delete(id);
+  }
   const deployment = opts.deployment ?? config.deployment;
   const remote = deployment === 'server';
 
@@ -191,6 +196,12 @@ export function createAppWithAddons(addons: readonly AddonFeature[], opts: AppOp
   // What the web app shows: optional pages and the vault notes the nav links to.
   // The version and commit are read once: they cannot change while this process runs.
   const buildInfo = opts.buildInfo ?? readBuildInfo(config.appRoot);
+  app.get('/api/official-plugins', (_req, res) => {
+    const forced = new Set((process.env.MODULES ?? '').split(',').map(id => id.trim()));
+    res.json((['projects', 'ring'] as const).map(id => ({
+      id, installed: installed.includes(id), active: modules.has(id), managed: forced.has(id),
+    })));
+  });
   app.get('/api/meta', (_req, res) => {
     res.json({
       modules: [...modules],

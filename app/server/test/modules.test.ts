@@ -7,7 +7,7 @@ describe('optional modules', () => {
   it('supports the optional local model addon', () => expect([...parseModules('localai')]).toContain('localai'));
   it('parses a comma list and drops unknown names', () => {
     expect([...parseModules('ring, agents ,bogus,')]).toEqual(['ring', 'agents']);
-    expect([...parseModules('tv,map,org,projects,usage,voice,livestream,media,social')]).toEqual(['projects', 'org', 'usage', 'map', 'tv', 'voice', 'livestream', 'media', 'social']);
+    expect([...parseModules('tv,map,org,projects,usage,voice,livestream,media,social')]).toEqual(['org', 'usage', 'map', 'projects', 'tv', 'voice', 'livestream', 'media', 'social']);
     expect([...parseModules('fund,bogus')]).toEqual(['fund']);
     expect([...parseModules('chat')]).toEqual(['chat']);
     expect(parseModules('').size).toBe(0);

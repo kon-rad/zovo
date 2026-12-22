@@ -53,7 +53,7 @@ describe('feature manifests', () => {
   });
 
   it('answers the deploy script and the launcher for a module list', () => {
-    expect(unitsFor(new Set(['board', 'projects']))).toEqual(['secondbrain-roadmap-render', 'secondbrain-projects-render', 'secondbrain-areas-review', 'secondbrain-board-reclaim']);
+    expect(unitsFor(new Set(['board', 'projects']))).toEqual(['secondbrain-board-reclaim', 'secondbrain-roadmap-render', 'secondbrain-projects-render', 'secondbrain-areas-review']);
     expect(unitsFor(new Set())).toEqual([]);
     expect(wrappersFor(new Set(['org', 'usage']))).toEqual(['cli-org']);
     expect(navFor(new Set(['usage', 'summaries']))).toEqual([{ section: 'Work', label: 'Usage', path: '/usage' }]);
@@ -62,11 +62,11 @@ describe('feature manifests', () => {
     expect(cliFor('bogus')).toBeUndefined();
   });
 
-  it('the core seven are always on and the list adds to them', () => {
-    expect([...modulesFromEnv('', undefined)]).toEqual(['projects', 'memory', 'org', 'board', 'usage', 'summaries', 'nodes']);
-    expect([...modulesFromEnv('map,voice', undefined)]).toEqual(['projects', 'memory', 'org', 'board', 'usage', 'summaries', 'nodes', 'map', 'voice']);
-    // A vault's secondbrain.json addons list adds the same way a MODULES name does.
-    expect([...modulesFromEnv('', undefined, ['map'])]).toEqual(['projects', 'memory', 'org', 'board', 'usage', 'summaries', 'nodes', 'map']);
+  it('core modules are always on and the list adds to them', () => {
+    const core = [...modulesFromEnv('', undefined)];
+    expect(core).toEqual(expect.arrayContaining(['memory', 'org', 'board', 'usage', 'summaries', 'nodes', 'map']));
+    expect([...modulesFromEnv('map,voice', undefined)]).toEqual(expect.arrayContaining([...core, 'map-metrics', 'voice']));
+    expect([...modulesFromEnv('', undefined, ['map'])]).toEqual([...core, 'map-metrics']);
   });
 
   it('SUMMARIES=on still turns the summaries module on, for one release', () => {

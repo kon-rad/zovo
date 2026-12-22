@@ -4,7 +4,7 @@ import { basename, extname, join } from 'node:path';
 import { z } from 'zod';
 import { config } from '../../config.js';
 import { query, withTransaction, type TxClient } from '../../db.js';
-import { recordFrontmatterChange } from '../../features/projects/service/history.js';
+import { recordFrontmatterChange } from '../../official.js';
 import { log } from '../../logger.js';
 import type { Connector, RunContext } from '../types.js';
 import { parseMarkdown } from './parse.js';
@@ -95,7 +95,7 @@ async function upsertFile(
 
   // A note seen for the first time is the baseline, not a change: only an already indexed
   // home note writes history, one row per frontmatter key that differs.
-  if (md !== null && before) await recordFrontmatterChange(tx, entry.path, before.frontmatter, md.frontmatter);
+  if (config.modules.has('projects') && md !== null && before) await recordFrontmatterChange(tx, entry.path, before.frontmatter, md.frontmatter);
 
   if (md !== null) {
     // Replace wholesale: a diff of link/tag sets costs more than it saves at

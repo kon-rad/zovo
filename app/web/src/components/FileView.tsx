@@ -1,3 +1,4 @@
+import NoteAssignment from './NoteAssignment.js';
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
@@ -41,7 +42,7 @@ export default function FileView({ path }: Props) {
   const b2Path = typeof frontmatter['b2_path'] === 'string' ? frontmatter['b2_path'] : null;
 
   return (
-    <article className="mx-auto max-w-3xl px-4 py-6 md:px-6">
+    <article className="knowledge-note mx-auto max-w-3xl px-4 py-6 md:px-6">
       <header className="mb-5 border-b border-[var(--rule)] pb-3">
         <h1 className="text-xl font-semibold tracking-tight">{file.title ?? file.name}</h1>
         <p className="mt-1 font-mono text-xs text-[var(--ink-faint)]">{file.path}</p>
@@ -72,6 +73,7 @@ export default function FileView({ path }: Props) {
             ))}
           </div>
         )}
+      {file.is_markdown && !editing && <NoteAssignment path={file.path} mtime={file.mtime} />}
       </header>
 
       {b2Path && !editing && <B2Media stubPath={file.path} b2Path={b2Path} />}

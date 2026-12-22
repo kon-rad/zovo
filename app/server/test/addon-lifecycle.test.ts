@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { bootDesk, loadRouteModule } = vi.hoisted(() => ({ bootDesk: vi.fn(), loadRouteModule: vi.fn() }));
 vi.mock('../src/addons/desk/boot.js', () => ({ bootDesk }));
-vi.mock('../src/addons/map/routes.js', async (load) => {
+vi.mock('../src/routes/map.js', async (load) => {
   loadRouteModule('map');
   return load();
 });
@@ -17,24 +17,24 @@ vi.mock('../src/addons/desk/routes.js', async (load) => {
 });
 
 describe('addon lifecycle', () => {
-  it('loads and mounts only selected first-party routers through the production factory', async () => {
+  it('loads the core map lazily and accepts the legacy add-on selection without a duplicate mount', async () => {
     const { createAppWithAddons } = await import('../src/app-factory.js');
     const { loadAddonFeatures } = await import('../src/addons/runtime.js');
     const { moduleSet } = await import('../src/modules.js');
 
     const core = moduleSet('');
-    const disabled = createAppWithAddons(await loadAddonFeatures(core), { modules: core });
+    const fresh = createAppWithAddons(await loadAddonFeatures(core), { modules: core });
     expect(loadRouteModule).not.toHaveBeenCalled();
-    await request(disabled).get('/api/map/graph?version=bad').expect(404);
-    const disabledMeta = await request(disabled).get('/api/meta').expect(200);
-    expect(disabledMeta.body.nav).not.toContainEqual(expect.objectContaining({ path: '/map' }));
+    await request(fresh).get('/api/map/graph?version=bad').expect(400);
+    const freshMeta = await request(fresh).get('/api/meta').expect(200);
+    expect(freshMeta.body.nav).toContainEqual(expect.objectContaining({ path: '/map' }));
 
     const modules = moduleSet('', ['map']);
     const enabled = createAppWithAddons(await loadAddonFeatures(modules), { modules });
     expect(loadRouteModule.mock.calls).toEqual([['map']]);
     await request(enabled).get('/api/map/graph?version=bad').expect(400);
     const enabledMeta = await request(enabled).get('/api/meta').expect(200);
-    expect(enabledMeta.body.nav).toContainEqual(expect.objectContaining({ path: '/map' }));
+    expect(enabledMeta.body.nav.filter((item: { path: string }) => item.path === '/map')).toHaveLength(1);
   });
 
   beforeEach(() => bootDesk.mockReset());

@@ -223,18 +223,17 @@ async function checkScroller(page: Page, label: string): Promise<void> {
 test('header keyboard navigation opens menus and restores focus on Escape', async ({ page }) => {
   const view = VIEWS.find((item) => item.name === 'board')!;
   await open(page, view, DESKTOP);
-  const desktopSearch = page.getByRole('searchbox', { name: 'Search the vault' });
-  await desktopSearch.focus();
+  const rail = page.getByRole('navigation', { name: 'Workspace navigation' });
+  const toggle = rail.getByRole('button', { name: 'Collapse navigation' });
+  await toggle.focus();
   await page.keyboard.press('Tab');
-  await expect(page.getByRole('button', { name: 'Vault', exact: true })).toBeFocused();
+  await expect(rail.getByRole('link', { name: 'Board', exact: true })).toBeFocused();
+  const zovo = page.getByRole('button', { name: 'Zovo menu' });
+  await zovo.press('Enter');
   await page.keyboard.press('Tab');
-  const work = page.getByRole('button', { name: 'Work', exact: true });
-  await expect(work).toBeFocused();
-  await work.press('Enter');
-  await page.keyboard.press('Tab');
-  await expect(page.getByRole('menuitem', { name: 'Projects' })).toBeFocused();
+  await expect(page.getByRole('navigation', { name: 'Zovo' }).getByRole('link', { name: 'Settings' })).toBeFocused();
   await page.keyboard.press('Escape');
-  await expect(work).toBeFocused();
+  await expect(zovo).toBeFocused();
 
   await open(page, view, { width: 390, height: 844 });
   const menu = page.getByRole('button', { name: 'Menu', exact: true });

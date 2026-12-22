@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pool, query } from '../db.js';
-import { parseGoals } from '../projects.js';
+import { parseGoals } from './goals.js';
+import { config } from '../config.js';
 import { metrics } from '../metrics/registry.js';
 import { settings } from '../settings.js';
 import { buildGraph, type GraphInput } from './graph.js';
@@ -10,7 +11,11 @@ import { layout } from './layout.js';
 /** Old layouts kept for a rollback; the rest are deleted (their nodes cascade). */
 const KEEP_VERSIONS = 3;
 
-export async function loadGraphInput(vaultRoot: string): Promise<GraphInput> {
+export async function loadGraphInput(vaultRoot: string, tracker = config.modules.has('projects')): Promise<GraphInput> {
+  // A standalone vault can build its graph before any tracker schema exists.
+  const overlay = tracker && (await query<{ ready: boolean }>(
+    "SELECT to_regclass('areas') IS NOT NULL AND to_regclass('projects') IS NOT NULL AND to_regclass('divisions') IS NOT NULL AS ready",
+  )).rows[0]?.ready;
   const [notes, links, divisions, projects, features] = await Promise.all([
     query<{ id: number; path: string; title: string | null; mtime: string }>(
       `SELECT id, path, title, mtime::text AS mtime FROM vault_files WHERE is_markdown AND path NOT LIKE 'Archives/%'`),
@@ -18,13 +23,13 @@ export async function loadGraphInput(vaultRoot: string): Promise<GraphInput> {
       `SELECT DISTINCT l.from_file_id AS "from", l.target_file_id AS "to"
          FROM vault_links l JOIN vault_files t ON t.id = l.target_file_id
         WHERE l.target_file_id IS NOT NULL AND l.from_file_id <> l.target_file_id AND t.is_markdown`),
-    query<{ slug: string; name: string }>(`SELECT slug, name FROM divisions ORDER BY sort, slug`),
-    query<GraphInput['projects'][number]>(
+    overlay ? query<{ slug: string; name: string }>(`SELECT slug, name FROM divisions ORDER BY sort, slug`) : { rows: [] },
+    overlay ? query<GraphInput['projects'][number]>(
       // Area nodes come from `areas`, project nodes from `projects`. The node's `stage` carries the area's status.
       `SELECT slug, title, division_slug, status AS stage, goals, paths, design_path, devlog_path FROM areas
-        WHERE archived_at IS NULL ORDER BY division_slug NULLS LAST, priority NULLS LAST, slug`),
-    query<{ id: number; area_slug: string; title: string; stage: string }>(
-      `SELECT id::int AS id, area_slug, title, stage FROM projects WHERE stage NOT IN ('done') AND archived_at IS NULL ORDER BY area_slug, sort, id`),
+        WHERE archived_at IS NULL ORDER BY division_slug NULLS LAST, priority NULLS LAST, slug`) : { rows: [] },
+    overlay ? query<{ id: number; area_slug: string; title: string; stage: string }>(
+      `SELECT id::int AS id, area_slug, title, stage FROM projects WHERE stage NOT IN ('done') AND archived_at IS NULL ORDER BY area_slug, sort, id`) : { rows: [] },
   ]);
   // Division folders place notes outside every project folder; the mission
   // folders hang off the mission itself (both from secondbrain.json "map").
@@ -47,9 +52,9 @@ export async function loadGraphInput(vaultRoot: string): Promise<GraphInput> {
 
 export interface BuildResult { version: number; nodes: number; edges: number; ms: number }
 
-export async function buildMap(vaultRoot: string): Promise<BuildResult> {
+export async function buildMap(vaultRoot: string, tracker = config.modules.has('projects')): Promise<BuildResult> {
   const started = Date.now();
-  const graph = buildGraph(await loadGraphInput(vaultRoot));
+  const graph = buildGraph(await loadGraphInput(vaultRoot, tracker));
   // Notes only link to notes that are on the map (archives are left out).
   const ids = new Set(graph.nodes.map((n) => n.id));
   graph.edges = graph.edges.filter((e) => ids.has(e.source) && ids.has(e.target));

@@ -48,6 +48,7 @@ export const BoardCardFilterSchema = z.object({
 });
 export type BoardCardFilter = z.infer<typeof BoardCardFilterSchema>;
 export const NewBoardCardSchema = z.object({
+  requestKey: z.string().regex(/^[a-f0-9]{32}$/).optional(),
   board: z.string().optional(), title: z.string(), body: z.string().optional(), contract: BoardContractSchema.optional(), assignee: z.string().nullable().optional(),
   area: z.string().optional(), project: z.string().optional(), kind: z.string().optional(), work: z.string().optional(), needs: z.string().optional(), repo: z.string().optional(),
   priority: z.number().int().optional(), deps: z.array(z.string()).optional(), ship_now: z.boolean().optional(),

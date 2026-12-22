@@ -2,6 +2,12 @@
 
 Status: **built as the `board` module** (see [modules.md](modules.md#board)): the migration, the `board_*` functions, the API with its three doors, `cli-board`, the page, a legacy file importer for old Hermes exports, and zen-agent's `board` backend and `lane` loop. Stages 0 to 3 below are done (cutover 2026-10-26; the Hermes projection and the old surfaces were removed afterwards). This page stays the architecture. It is grounded in what the engine already has: the `org` module's schema and row-level security (`app/db/migrations/1756000012200_org.sql`, `…12400_org-rls.sql`, `…14000_bot-powers.sql`), the card links in `task_links` (`…12600`, `…12700`, `…12800`), the `hub` proxy (`app/server/src/routes/hub.ts`), the old Board page (`app/web/src/routes/agents/Board.tsx`, since removed), zen-agent's kanban tools (`zen-agent/src/tools/kanban.ts`) and the self-improvement proposal's sections 5.3 and 10.
 
+## Assign work from a note
+
+Open a saved Markdown note in Knowledge Base and choose **Assign to agent**. Enter a task, expected result and recipient. The card contains a wikilink to the note and the entered details. If the saved timestamp changes before submission, the form asks you to review the updated note. Select **Open card** to follow the work on Board. No project is required.
+
+Each form generates a fresh 32-character lowercase hexadecimal `requestKey`. The owner session can retry an identical `POST /api/board/cards` after a lost response. The server derives the card ID from the caller, request key and validated payload, and the existing database primary key prevents duplicate creation. The first response returns HTTP 201. A replay returns HTTP 200 with the current card and no new mention. A reopened form starts a new assignment, so check Board first if the previous outcome is unknown. Tokens cannot use this option.
+
 ## 1. What it has to be
 
 The brief, in the owner's words: *very simple; easy to use by any agent; easy to connect from any device, securely and privately; connected to the org, the projects and the message board; the same features and usability as the current Hermes kanban board.* Each of those becomes a design rule here:

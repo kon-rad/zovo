@@ -5,15 +5,16 @@
  * list is computed one way and the same way everywhere.
  */
 
-/** The seven core features: always on, in every vault, and the only ones a fresh `init` shows. */
-export const CORE_MODULES = ['projects', 'memory', 'org', 'board', 'usage', 'summaries', 'nodes'] as const;
+/** The core features: always on, in every vault, and the only ones a fresh `init` shows. */
+export const CORE_MODULES = ['memory', 'org', 'board', 'usage', 'summaries', 'nodes', 'map'] as const;
 
 /** Non-core modules. Each has a manifest under `server/src/addons/<name>/` and is off until the vault lists it. */
 export const ADDON_MODULES = [
+  'projects',
   'localai',
   'ring',
   'agents',
-  'map',
+  'map-metrics',
   'tv',
   'voice',
   'livestream',
@@ -51,13 +52,16 @@ export function parseModules(raw: string): ReadonlySet<ModuleName> {
 }
 
 /**
- * The module set for a machine: the core five are always on, and `MODULES` plus the
+ * The module set for a machine: the core features are always on, and `MODULES` plus the
  * vault's `secondbrain.json` `addons` add to them. A fresh vault lists nothing and gets
  * exactly the core features.
  */
 export function moduleSet(raw: string, addons: readonly string[] = []): ReadonlySet<ModuleName> {
   const modules = new Set<ModuleName>(CORE_MODULES);
-  for (const m of [...parseModules(raw), ...parseModules(addons.join(','))]) modules.add(m);
+  const requested = parseModules([raw, ...addons].join(','));
+  for (const m of requested) modules.add(m);
+  // An explicit map entry on older installations included both metrics timers.
+  if (requested.has('map')) modules.add('map-metrics');
   return modules;
 }
 

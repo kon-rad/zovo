@@ -2,7 +2,7 @@ import { defineFeature } from '../types.js';
 
 export default defineFeature({
   name: 'projects',
-  core: true,
+  core: false,
   summary: 'A tracker of areas (what you run) and projects (what you finish): stages, verifications, archive, a kiosk feed and a rendered report',
   nav: [{ section: 'Work', label: 'Areas', path: '/areas' }, { section: 'Work', label: 'Projects', path: '/projects' }],
   cli: [

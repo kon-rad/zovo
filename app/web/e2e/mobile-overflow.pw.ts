@@ -109,7 +109,7 @@ for (const route of ROUTES) {
 
   test(`desktop ${route}`, async ({ page }) => {
     await open(page, route, DESKTOP);
-    // Desktop keeps the header menus; the phone menu button is hidden.
+    // Desktop keeps the workspace rail; the phone menu button is hidden.
     await expect(page.getByRole('button', { name: 'Menu' })).toBeHidden();
     const m = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth, inner: window.innerWidth }));
     expect(m.doc, `${route} scrolls sideways (${m.doc} > ${m.inner})`).toBeLessThanOrEqual(m.inner);
@@ -122,7 +122,7 @@ test('the phone menu reaches every section and closes on navigation', async ({ p
   await page.getByRole('button', { name: 'Menu' }).click();
   const nav = page.getByRole('navigation', { name: 'Sections' });
   await expect(nav).toBeVisible();
-  await expect(nav.getByRole('link', { name: 'Browse' })).toHaveAttribute('aria-current', 'page');
+  await expect(nav.getByRole('link', { name: 'Knowledge Base' })).toHaveAttribute('aria-current', 'page');
   await nav.getByRole('link', { name: 'Database' }).click();
   await expect(page).toHaveURL(/\/database$/);
   await expect(nav).toBeHidden();

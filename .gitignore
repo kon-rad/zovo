@@ -19,3 +19,39 @@ app/web/e2e/baseline/
 
 # Local third-party Zovo package installs.
 /app/extensions/
+
+# Installed first-party source packages and generated bindings
+/app/server/src/cli-projects.ts
+/app/server/src/cli-areas.ts
+/app/server/src/projects.ts
+/app/server/src/projects-report.ts
+/app/server/src/roadmap.ts
+/app/server/src/routes/projects.ts
+/app/server/src/features/projects/cli.ts
+/app/server/src/features/projects/cli-areas.ts
+/app/server/src/features/projects/cli-shared.ts
+/app/server/src/features/projects/routes.ts
+/app/server/src/features/projects/service/areas.ts
+/app/server/src/features/projects/service/context.ts
+/app/server/src/features/projects/service/history.ts
+/app/server/src/features/projects/service/index.ts
+/app/server/src/features/projects/service/pages.ts
+/app/server/src/features/projects/service/projects.ts
+/app/server/src/features/projects/service/report.ts
+/app/server/src/features/projects/service/review.ts
+/app/web/src/routes/Projects.tsx
+/app/web/src/routes/areas/AreaPage.tsx
+/app/web/src/routes/areas/Areas.tsx
+/app/web/src/routes/areas/ProjectDetail.tsx
+/app/web/src/routes/areas/ProjectList.tsx
+/app/web/src/routes/areas/parts.tsx
+/app/server/src/cli-ring.ts
+/app/server/src/ring.ts
+/app/server/src/routes/ring.ts
+/app/server/src/addons/ring/routes.ts
+/app/web/src/routes/Ring.tsx
+/app/server/src/official.ts
+/app/web/src/official.tsx
+/app/.plugin-cache/
+/app/web/src/ring-routes.tsx
+/app/web/src/projects-routes.tsx

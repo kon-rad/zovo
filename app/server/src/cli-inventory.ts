@@ -1,7 +1,7 @@
 import { exitFlushed } from './cli-exit.js';
 import pg from 'pg';
 import { config } from './config.js';
-import { parseArgs } from './cli-projects.js';
+import { parseArgs } from './cli-args.js';
 import {
   addItem,
   attachPhotos,

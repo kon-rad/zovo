@@ -1,0 +1,46 @@
+{
+  "commit": "cdb8180d996aeca9edc1643357c040d620222da9",
+  "packages": {
+    "projects": {
+      "version": "1.0.0",
+      "files": {
+        "server/src/cli-projects.ts": "29f3b0b83b060ef251d8dc21fd6bfa27d431fad3c25a9ee4d6365a09d9442eaf",
+        "server/src/cli-areas.ts": "9027568c1b0e54538deaf98f29510b111b455fb911627dec92ee2a1fd88e888b",
+        "server/src/projects.ts": "37bb0d6c347d1351d7dea5503bc82aa6d4ed656cdbe02258a88ffcd481d212aa",
+        "server/src/projects-report.ts": "1a6c3933f4862042c61f33201e074778ffd447aad2cdf0ee89fb9d545f0305e1",
+        "server/src/roadmap.ts": "80075e6a84df3f41e5ab06747b4eb54f922a2364b96e29bdb4598bd5cb24fb5c",
+        "server/src/routes/projects.ts": "e99fa1edc9bbbe29b678c7cde6fc610f61fb9de6ae363cb0b115bb9b84c956d5",
+        "server/src/features/projects/cli.ts": "c36f91c4ffc630c8a015704d635d80c2130cf3bfc1798543c75d89507202ecda",
+        "server/src/features/projects/cli-areas.ts": "1f1e81d429044d57072ba1bdc9d234c948fb7021afc2a5b6e5b75a02fdedd25f",
+        "server/src/features/projects/cli-shared.ts": "7fb53bea6a1a2c4c905b2d854281e3afadf5903f781392ec176c7cd00b6594a8",
+        "server/src/features/projects/routes.ts": "d3750213b8ff1786915bdf7944d0b651995bc57a4307c9c6b411e0e6b0674ca4",
+        "server/src/features/projects/service/areas.ts": "84b0270930be0f01b6bbace67aef4b5d82b1f843c764fb7d60d04a70348b9c81",
+        "server/src/features/projects/service/context.ts": "2aab4578f819e54850e3ed5ee345208d69a7e10b3179fd8ca6eacc8062209b2e",
+        "server/src/features/projects/service/history.ts": "11b066eca2f467b9601aea82dec7ca3eaa300f4cfa4dd3ec717727d84917bcc1",
+        "server/src/features/projects/service/index.ts": "8e830ecbe21fbc1891dd0a25d9ab3c51e58dbc20802c5f3addd62dfcef334941",
+        "server/src/features/projects/service/pages.ts": "7945a7c509d77a8cfd6f79133f38d2bef4249fd51b9976dc7faf3c9772aa1b4d",
+        "server/src/features/projects/service/projects.ts": "e55b5cddc287b28c5f3b4c16d7967ff66d9756c268e1d7193edd0ac941b912f0",
+        "server/src/features/projects/service/report.ts": "9060189bb8e0a763f2bcd17e296eda2648ce09e4b68c811a098ddcd8434187cf",
+        "server/src/features/projects/service/review.ts": "016d4a672638087b5656ba2159e0fb1d4881a803ba27d5183ec71b5a78def644",
+        "web/src/routes/Projects.tsx": "f02a906c5083eb85297562b0ceef9a5b5e414fcd67db83058dbe26a7a417effa",
+        "web/src/routes/areas/AreaPage.tsx": "e632b8f17c67f5956ba78670f7691678898d9dca71bc5c7c9b3896b7ccabcc80",
+        "web/src/routes/areas/Areas.tsx": "d6334f777c62cff2228adef62826514e6998222dc239f4c6476f4b884b3838db",
+        "web/src/routes/areas/ProjectDetail.tsx": "797639254299e58eee69491fda548266a8afa19c1ed989bf1a2e9b2b69d363c3",
+        "web/src/routes/areas/ProjectList.tsx": "db5db4c3ef6b2d8148bbc7b0b54786ae5b42ccc41c70d6a2005b6c9879712186",
+        "web/src/routes/areas/parts.tsx": "1d312ee8017dd6859b57c6443daf7c26d13e09a1a9d8b31bcffe5642347fe8b3",
+        "web/src/projects-routes.tsx": "de7b9fb3769a35e6f8211486774da3983477d65eb355ddfa5097541f64dbec73"
+      }
+    },
+    "ring": {
+      "version": "1.0.0",
+      "files": {
+        "server/src/cli-ring.ts": "8901f943f22efc77b14c06090b44a77c0a454d0747ada9cd2f6a8ae3361fae92",
+        "server/src/ring.ts": "3764d7c0ef82ada1317227710284ebc2fa4d650c8c6582a219d43817a65a4658",
+        "server/src/routes/ring.ts": "e264adb30e83cd9d6a809288a47a43a130196f331cee6b3197fade572846df7c",
+        "server/src/addons/ring/routes.ts": "e4d98bb45c9f4c01f15c36f5e24f8e1b3310e1769f60f11d09405f411a83ec92",
+        "web/src/routes/Ring.tsx": "94ed66ab86f93dc0fd9532a3fe2a392ed9a8b14b94871fe00f000a95e2baa332",
+        "web/src/ring-routes.tsx": "d0ccc334ed685685cb6d158d2caa1c1b53672af405fb108dba2aa7132b5a38fe"
+      }
+    }
+  }
+}

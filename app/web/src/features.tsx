@@ -4,10 +4,7 @@ import MediaSchedule from './routes/MediaSchedule.js';
 import BoardPage from './routes/board/Board.js';
 import Memory from './routes/Memory.js';
 import Org from './routes/org/Org.js';
-import AreaPage from './routes/areas/AreaPage.js';
-import Areas from './routes/areas/Areas.js';
-import ProjectDetail, { OldAreaLink } from './routes/areas/ProjectDetail.js';
-import Projects from './routes/Projects.js';
+import { officialPages } from './official.js';
 import LiveAgents from './routes/usage/LiveAgents.js';
 import Usage from './routes/usage/Usage.js';
 import UsageSession from './routes/usage/UsageSession.js';
@@ -28,14 +25,7 @@ const skills = (view: 'library' | 'matrix' | 'machines' | 'changes' | 'detail' |
  */
 export const FEATURE_ROUTES: Record<string, ReactElement[]> = {
   social: [<Route key="media-schedule" path="/media-schedule" element={<MediaSchedule />} />],
-  projects: [
-    <Route key="areas" path="/areas" element={<Areas />} />,
-    <Route key="area" path="/areas/:slug" element={<AreaPage />} />,
-    <Route key="projects" path="/projects" element={<Projects />} />,
-    <Route key="project" path="/projects/:area/:slug" element={<ProjectDetail />} />,
-    // The address an area had before it got its own page.
-    <Route key="projects-old-area" path="/projects/:area" element={<OldAreaLink />} />,
-  ],
+  ...officialPages,
   nodes: [
     <Route key="hosts" path="/hosts" element={<Hosts />} />,
     <Route key="host-commands" path="/commands" element={<Navigate to="/hosts" replace />} />,

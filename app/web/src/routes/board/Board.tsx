@@ -1,3 +1,4 @@
+import { TrackerReference, useTrackerEnabled } from '../../components/TrackerReference.js';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -75,8 +76,9 @@ export function AgentChip({ name, chart }: { name: string | null; chart?: OrgCha
 
 /** The tracker's areas a card can be tagged with: the active ones, by slug, each with its projects. */
 function useTrackerAreas(): TrackerArea[] {
-  const report = useQuery({ queryKey: ['projects', 'report'], queryFn: projectsApi.report, staleTime: 60_000, retry: false });
-  return useMemo(() => (report.data?.areas ?? []).filter((a) => a.status === 'active').sort((a, b) => a.slug.localeCompare(b.slug)), [report.data]);
+  const enabled = useTrackerEnabled();
+  const report = useQuery({ enabled, queryKey: ['projects', 'report'], queryFn: projectsApi.report, staleTime: 60_000, retry: false });
+  return useMemo(() => (enabled ? report.data?.areas ?? [] : []).filter((a) => a.status === 'active').sort((a, b) => a.slug.localeCompare(b.slug)), [report.data, enabled]);
 }
 
 export function ProjectChip({ area, project, to }: { area: string; project: string | null; to: string }) {
@@ -152,6 +154,7 @@ export default function Board() {
   });
   const list = cards.data?.cards ?? [];
   const notes = useCardNotesFor(list.map((c) => ({ id: c.id, text: [c.title, c.body, c.result].filter(Boolean).join('\n\n') })));
+  const trackerEnabled = useTrackerEnabled();
   const tracker = useTrackerAreas();
   // The tracker's live areas, plus any slug a loaded card still carries (a parked area's card stays filterable).
   const areas = useMemo(
@@ -189,7 +192,7 @@ export default function Board() {
         </div>
         <div className="flex flex-wrap items-center gap-[calc(var(--space)/2)] border-b border-[var(--rule)] p-[var(--space)] text-sm">
           {select('All boards', board, (boards.data?.boards ?? []).map((b) => ({ value: b.slug, label: `${b.name} (${b.open})` })), (v) => set('board', v))}
-          {select('Any area', area, areas.map((p) => ({ value: p, label: p })), (v) => set('area', v))}
+          {(trackerEnabled || area || areas.length > 0) && select('Any area', area, areas.map((p) => ({ value: p, label: p })), (v) => set('area', v))}
           {select('Anyone', assignee, assignees.map((a) => ({ value: a, label: a })), (v) => set('assignee', v))}
           {select('Any kind', kind, KINDS.map((k) => ({ value: k, label: k })), (v) => set('kind', v))}
           <select value={sort} onChange={(e) => set('sort', e.target.value === 'newest' ? '' : e.target.value)} aria-label="Sort by" className="workspace-field text-xs">
@@ -280,13 +283,14 @@ function NewCard({ board, chart, onCreated }: { board: string | undefined; chart
   const [project, setProject] = useState('');
   const [kind, setKind] = useState('work');
   const [priority, setPriority] = useState(3);
+  const trackerEnabled = useTrackerEnabled();
   const areas = useTrackerAreas();
   const projects = areas.find((p) => p.slug === area)?.projects ?? [];
   const bots = (chart?.agents ?? []).filter((a) => a.runtime !== 'human');
   const byRuntime = new Map<string, typeof bots>();
   for (const b of bots) byRuntime.set(b.runtime, [...(byRuntime.get(b.runtime) ?? []), b]);
   const create = useMutation({
-    mutationFn: () => boardApi.create({ board, title, contract: machine.trim() ? { runOn: machine.trim() } : undefined, body: body || undefined, assignee: assignee || null, area: area || undefined, project: project || undefined, kind, priority }),
+    mutationFn: () => boardApi.create({ board, title, contract: machine.trim() ? { runOn: machine.trim() } : undefined, body: body || undefined, assignee: assignee || null, area: trackerEnabled && area || undefined, project: trackerEnabled && project || undefined, kind, priority }),
     onSuccess: (r) => {
       void qc.invalidateQueries({ queryKey: ['board'] });
       onCreated(r.card.id);
@@ -307,6 +311,7 @@ function NewCard({ board, chart, onCreated }: { board: string | undefined; chart
             <optgroup key={rt} label={rt}>{list.map((a) => <option key={a.name} value={a.name}>{a.name}{a.team_slug ? ` · ${a.team_slug}` : ''} — {a.role.slice(0, 40)}</option>)}</optgroup>
           ))}
         </select>
+        {trackerEnabled && <>
         <select aria-label="Area" value={area} onChange={(e) => { setArea(e.target.value); setProject(''); }} className="workspace-field text-xs">
           <option value="">area (optional)</option>
           {areas.map((p) => <option key={p.slug} value={p.slug}>{p.slug}</option>)}
@@ -315,6 +320,7 @@ function NewCard({ board, chart, onCreated }: { board: string | undefined; chart
           <option value="">project (optional)</option>
           {projects.map((f) => <option key={f.slug} value={f.slug}>{f.slug}</option>)}
         </select>
+        </>}
         <select aria-label="Kind" value={kind} onChange={(e) => setKind(e.target.value)} className="workspace-field text-xs">
           {KINDS.map((k) => <option key={k} value={k}>{k}</option>)}
         </select>
@@ -375,6 +381,7 @@ function CardPanel({ id, chart, onClose }: { id: string; chart: OrgChart | null;
   const tag = useMutation({ mutationFn: (t: { area: string | null; project: string | null }) => boardApi.tag(id, t), onSuccess: refresh });
   const err = [send, move, finish, assign, flag, tag].find((m) => m.isError)?.error;
   const bots = (chart?.agents ?? []).filter((a) => a.runtime !== 'human');
+  const trackerEnabled = useTrackerEnabled();
   const tracker = useTrackerAreas();
   const [copied, setCopied] = useState(false);
   const copy = (): void => {
@@ -414,10 +421,10 @@ function CardPanel({ id, chart, onClose }: { id: string; chart: OrgChart | null;
             {cybazaarJob(c) && <div className="flex flex-wrap items-center gap-2 text-xs"><span className="rounded border border-[#68DFFF] px-1.5 py-0.5 font-medium">Cybazaar</span><Link className="text-[var(--accent)] underline" to={`/desk?marketJob=${encodeURIComponent(cybazaarJob(c)!)}`}>Open commission</Link>{c.contract.deskJobRef && <Link className="text-[var(--accent)] underline" to={`/desk?job=${encodeURIComponent(c.contract.deskJobRef)}`}>Open Desk job</Link>}</div>}
             <p className="text-xs text-[var(--ink-dim)]">
               {c.board_slug} · {c.kind}{c.contract?.runOn && ' · ' + c.contract.runOn}{c.work_type ? ` · ${c.work_type}` : ''}{c.needs ? ` · needs ${c.needs}` : ''} · p{c.priority} · by {c.created_by} {age(c.created_at)} ago
-              {c.area_slug && <> · <Link className="text-[var(--accent)]" to={`/projects?view=board`}>{c.area_slug}{c.project_slug ? `/${c.project_slug}` : ''}</Link></>}
+              {c.area_slug && <> · <TrackerReference>{c.area_slug}{c.project_slug ? `/${c.project_slug}` : ''}</TrackerReference></>}
               {c.repo && <> · repo {c.repo}</>}{c.graph && <> · {c.graph}/{c.node}</>}{c.rounds ? <> · round {c.rounds}</> : null}
             </p>
-            <div className="flex flex-wrap items-center gap-2 text-xs" aria-label="Area">
+            {trackerEnabled && <div className="flex flex-wrap items-center gap-2 text-xs" aria-label="Area">
               <span className="text-[var(--ink-dim)]">Area</span>
               <select aria-label="Card area" value={c.area_slug ?? ''}
                 onChange={(e) => tag.mutate({ area: e.target.value || null, project: null })}
@@ -431,7 +438,7 @@ function CardPanel({ id, chart, onClose }: { id: string; chart: OrgChart | null;
                 <option value="">no project</option>
                 {projectOptions.map((f) => <option key={f} value={f}>{f}</option>)}
               </select>
-            </div>
+            </div>}
             {c.block_reason && <p className="rounded border border-[var(--warn)] p-2 text-sm">⛔ {c.block_kind}: {c.block_reason}</p>}
             {c.body && <VaultMarkdown text={c.body} />}
             <Contract c={c.contract} />

@@ -1,27 +1,14 @@
 import { defineFeature } from '../../features/types.js';
 
 export default defineFeature({
-  name: 'map',
+  name: 'map-metrics',
   core: false,
-  summary: 'A 3D map of your vault, projects and goals, with daily metrics on top',
-  nav: [{ section: 'Vault', label: 'Brain map', path: '/map' }],
+  summary: 'Optional daily metrics and social post checkpoints for Brain Map',
+  nav: [],
   cli: [
-    { command: 'map-build', entry: 'cli-map.js', summary: 'build the brain map data' },
     { command: 'metrics', entry: 'cli-metrics.js', summary: 'write the daily metrics the map shows' },
-    { command: 'backlinks', entry: 'cli-backlinks.js', summary: 'write a "related" block at the end of notes from their links (dry run unless --write)' },
   ],
   timers: [
-    {
-      unit: 'secondbrain-map-build',
-      summary: 'rebuild the brain map, hourly',
-      calendar: '*-*-* *:20:00',
-      command: 'map-build',
-      description: 'Second Brain: rebuild the brain map layout (map_* tables) from the index and tracker',
-      timerDescription: 'Brain map layout, hourly (the server rescans every 30 minutes)',
-      persistent: true,
-      randomizedDelaySec: 60,
-      service: { after: ['network-online.target', 'postgresql.service'], requires: ['postgresql.service'], directives: ['TimeoutStartSec=300'] },
-    },
     {
       unit: 'secondbrain-metrics',
       summary: 'write the daily metrics, daily',

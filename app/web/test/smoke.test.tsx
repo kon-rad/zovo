@@ -122,8 +122,7 @@ describe('nav follows /api/meta', () => {
       nav: [{ section: 'Work', label: 'Usage', path: '/usage' }] };
     renderAt('/');
     await screen.findByLabelText('Search the vault');
-    fireEvent.click(await screen.findByRole('button', { name: /Work/ }));
-    expect(screen.getByRole('menuitem', { name: 'Usage' })).toBeTruthy();
+    expect(await screen.findByRole('link', { name: 'Usage & Sessions' })).toBeTruthy();
     expect(document.body.textContent).not.toContain('5h');
     expect((fetch as unknown as { mock: { calls: unknown[][] } }).mock.calls.some((call) => String(call[0]).includes('/usage/plan'))).toBe(false);
   });
@@ -131,11 +130,10 @@ describe('nav follows /api/meta', () => {
   it('hides optional pages and note links when nothing is enabled', async () => {
     renderAt('/');
     await screen.findByLabelText('Search the vault');
-    fireEvent.click(await screen.findByRole('button', { name: /Vault/ }));
-    expect(screen.getByRole('menuitem', { name: 'Browse' })).toBeDefined();
-    // Menus with no enabled page are left out entirely.
-    for (const menu of [/Work/, /Life/, /Docs/]) expect(screen.queryByRole('button', { name: menu })).toBeNull();
-    expect(screen.queryByRole('menuitem', { name: 'Brain map' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Knowledge Base' })).toBeDefined();
+    // No empty navigation groups.
+    expect(screen.queryByRole('heading', { name: 'Tools' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Brain Map' })).toBeNull();
   });
 
   it('shows enabled modules and configured note links', async () => {
@@ -153,15 +151,12 @@ describe('nav follows /api/meta', () => {
       robot: false,
     };
     renderAt('/');
-    fireEvent.click(await screen.findByRole('button', { name: /Life/ }));
-    expect(screen.getByRole('menuitem', { name: 'Ring' })).toBeDefined();
-    fireEvent.click(screen.getByRole('button', { name: /Work/ }));
-    expect(screen.getByRole('menuitem', { name: 'Agents' })).toBeDefined();
-    expect(screen.getByRole('menuitem', { name: 'Cron' })).toBeDefined();
-    expect(screen.queryByRole('menuitem', { name: 'Usage' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: /Docs/ }));
-    expect(screen.getByRole('menuitem', { name: 'Devlog' }).getAttribute('href')).toBe('/file/Projects/dev-log.md');
-    expect(screen.queryByRole('menuitem', { name: 'Docs' })).toBeNull();
+    expect(await screen.findByRole('link', { name: 'Ring' })).toBeDefined();
+    expect(screen.getByRole('link', { name: 'Agents' })).toBeDefined();
+    expect(screen.getByRole('link', { name: 'Cron' })).toBeDefined();
+    expect(screen.queryByRole('link', { name: 'Usage & Sessions' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Devlog' }).getAttribute('href')).toBe('/file/Projects/dev-log.md');
+    expect(screen.queryByRole('link', { name: 'Docs' })).toBeNull();
   });
 
   it('module pages are not routed when their module is off', async () => {
@@ -190,8 +185,8 @@ describe('nav follows /api/meta', () => {
     renderAt('/');
     const button = await screen.findByRole('button', { name: 'Ask your second brain' });
     expect(button.getAttribute('aria-expanded')).toBe('false');
-    fireEvent.click(screen.getByRole('button', { name: /Vault/ }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Ask your second brain' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Menu' })).getByRole('button', { name: 'Ask your second brain' }));
     expect(await screen.findByRole('dialog', { name: 'Ask your second brain' })).toBeDefined();
     expect(button.getAttribute('aria-expanded')).toBe('true');
   });
@@ -200,12 +195,22 @@ describe('nav follows /api/meta', () => {
     renderAt('/');
     await screen.findByLabelText('Search the vault');
     expect(screen.queryByRole('button', { name: 'Ask your second brain' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: /Vault/ }));
-    expect(screen.queryByRole('menuitem', { name: 'Ask your second brain' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    expect(screen.queryByRole('button', { name: 'Ask your second brain' })).toBeNull();
   });
 });
 
 describe('phone shell', () => {
+  it('opens search directly and restores focus to the search button', async () => {
+    renderAt('/');
+    const search = await screen.findByRole('button', { name: 'Open search' });
+    fireEvent.click(search);
+    const menu = screen.getByRole('dialog', { name: 'Menu' });
+    expect(document.activeElement).toBe(within(menu).getByRole('searchbox'));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(document.activeElement).toBe(search);
+  });
+
   it('names the current page in the header, beside the menu button', async () => {
     renderAt('/sources');
     const banner = await screen.findByRole('banner');
@@ -214,17 +219,17 @@ describe('phone shell', () => {
     fireEvent.click(within(banner).getByRole('button', { name: 'Menu' }));
     const menu = screen.getByRole('dialog', { name: 'Menu' });
     expect(within(menu).getByRole('link', { name: 'Sources' }).getAttribute('aria-current')).toBe('page');
-    expect(within(menu).getByRole('link', { name: 'Browse' }).getAttribute('aria-current')).toBeNull();
+    expect(within(menu).getByRole('link', { name: 'Knowledge Base' }).getAttribute('aria-current')).toBeNull();
   });
 
-  it('a note is on Browse; a page with no menu entry names nothing', async () => {
+  it('notes and search both belong to the Knowledge Base', async () => {
     renderAt('/file/CLAUDE.md');
     const banner = await screen.findByRole('banner');
-    expect(within(banner).getByText('Browse')).toBeDefined();
+    expect(within(banner).getByText('Knowledge Base')).toBeDefined();
     cleanup();
     renderAt('/search?q=x');
     const again = await screen.findByRole('banner');
-    expect(within(again).queryByText('Browse')).toBeNull();
+    expect(within(again).getByText('Knowledge Base')).toBeDefined();
   });
 
   it('search scope and mode switches say which one is on', async () => {
@@ -249,9 +254,8 @@ describe('App', () => {
   it('shows only enabled module links in the desktop and phone menus', async () => {
     META = { ...META, modules: ['board'], nav: [{ section: 'Work', label: 'Board', path: '/board' }] };
     renderAt('/');
-    fireEvent.click(await screen.findByRole('button', { name: 'Work' }));
-    expect(screen.getByRole('menuitem', { name: 'Board' }).getAttribute('href')).toBe('/board');
-    expect(screen.queryByRole('menuitem', { name: 'Agents' })).toBeNull();
+    expect((await screen.findByRole('link', { name: 'Board' })).getAttribute('href')).toBe('/board');
+    expect(screen.queryByRole('link', { name: 'Agents' })).toBeNull();
     fireEvent.mouseDown(document.body);
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     const phone = screen.getByRole('dialog', { name: 'Menu' });
