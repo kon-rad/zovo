@@ -16,7 +16,7 @@ export default defineFeature({
       calendar: '*-*-* *:20:00',
       command: 'map-build',
       description: 'Second Brain: rebuild the brain map layout (map_* tables) from the index and tracker',
-      timerDescription: 'Brain Map layout, hourly (the server rescans every 30 minutes)',
+      timerDescription: 'Brain map layout, hourly (the server rescans every 30 minutes)',
       persistent: true,
       randomizedDelaySec: 60,
       service: { after: ['network-online.target', 'postgresql.service'], requires: ['postgresql.service'], directives: ['TimeoutStartSec=300'] },

@@ -2,16 +2,6 @@
   "generated": "by `secondbrain features agent-clis`; do not edit",
   "wrappers": [
     {
-      "name": "cli-projects",
-      "feature": "projects",
-      "door": "server-only"
-    },
-    {
-      "name": "cli-areas",
-      "feature": "projects",
-      "door": "server-only"
-    },
-    {
       "name": "cli-memory",
       "feature": "memory",
       "door": "server-only"
@@ -25,6 +15,16 @@
       "name": "cli-board",
       "feature": "board",
       "door": "https"
+    },
+    {
+      "name": "cli-projects",
+      "feature": "projects",
+      "door": "server-only"
+    },
+    {
+      "name": "cli-areas",
+      "feature": "projects",
+      "door": "server-only"
     },
     {
       "name": "cli-livestream",
