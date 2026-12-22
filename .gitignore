@@ -55,3 +55,4 @@ app/web/e2e/baseline/
 /app/.plugin-cache/
 /app/web/src/ring-routes.tsx
 /app/web/src/projects-routes.tsx
+/app/web/tsconfig.build.json

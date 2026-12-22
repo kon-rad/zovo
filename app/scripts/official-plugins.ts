@@ -65,4 +65,8 @@ server.push(enabled.includes('projects')
 pages.push("export const officialPages = { " + enabled.join(', ') + " };");
 write(join(app, 'server/src/official.ts'), server.join('\n') + '\n');
 write(join(app, 'web/src/official.tsx'), pages.join('\n') + '\n');
+write(join(app, 'web/tsconfig.build.json'), JSON.stringify({
+  extends: './tsconfig.json',
+  exclude: enabled.includes('projects') ? [] : ['test/areas.test.tsx', 'test/projects.test.tsx'],
+}));
 console.log('First-party plugins:', enabled.join(', ') || 'none');
