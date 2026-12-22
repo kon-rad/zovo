@@ -25,25 +25,25 @@ Zovo includes a [starter roster](vault-template/.agents/org.json) for a small so
 
 You can change the names, roles, teams and runtimes. The reporting lines live in the roster. Reviewing someone’s work is an explicit assignment.
 
-## Quick start
+## 60-Second Quickstart
 
-For a new local installation, you need Git, Python 3.9+, Node.js 22+ and a running PostgreSQL 15+ server with [pgvector](https://github.com/pgvector/pgvector) 0.8+. See the [macOS and Ubuntu instructions](docs/onboarding/02-set-up-your-vault.md) for database setup.
-
-### 1. Create a private workspace
+Need prerequisites (Git, Python 3.9+, Node 22+, PostgreSQL 15+ with pgvector)? Run the one-command installer on macOS or Debian/Ubuntu:
 
 ```bash
-mkdir my-company
-cd my-company
-git init
-git submodule add https://github.com/kon-rad/zovo.git .zovo
-.zovo/app/bin/zovo init .
-cp .env.example .env
-printf '{}\n' > secondbrain.json
-export PATH="$PWD/.zovo/app/bin:$PATH"
-zovo start
+curl -fsSL https://kon-rad.github.io/zovo/install.sh | sh
 ```
 
-Open [the local app](http://127.0.0.1:5123). The PATH setting lasts for this shell. For a permanent launcher, see [installing the CLI](docs/onboarding/02-set-up-your-vault.md#step-3-run-the-app).
+Then bootstrap your private workspace and start Zovo in one command:
+
+```bash
+mkdir my-company && cd my-company && git init && \
+  git submodule add https://github.com/kon-rad/zovo.git .zovo && \
+  .zovo/app/bin/zovo init . && \
+  cp .env.example .env && printf '{}\n' > secondbrain.json && \
+  export PATH="$PWD/.zovo/app/bin:$PATH" && zovo start
+```
+
+Open [http://127.0.0.1:5123](http://127.0.0.1:5123). (For a permanent `PATH` launcher, see [installing the CLI](docs/onboarding/02-set-up-your-vault.md#step-3-run-the-app).)
 
 ### 2. Bring in the team
 

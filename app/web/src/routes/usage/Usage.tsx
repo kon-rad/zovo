@@ -40,9 +40,9 @@ function CreditCard({ entry, history, tz }: { entry: UsageCredits['providers'][n
   const first = mine[0];
   const change = ok && first && first.observed_at !== mine[mine.length - 1]?.observed_at ? ok.balance! - first.balance : null;
   return (
-    <div className="rounded border border-[var(--rule)] p-3">
-      <div className="text-xs text-[var(--ink-dim)]">{PROVIDER_NAMES[entry.provider]} credits</div>
-      <div className="text-2xl font-semibold">{ok ? `${money(ok.balance, ok.currency)} left` : 'No reading yet'}</div>
+    <div className="rounded border border-[var(--rule)] bg-[var(--paper-sunk)] p-3">
+      <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-dim)]">{PROVIDER_NAMES[entry.provider]} credits</div>
+      <div className="mt-0.5 font-mono text-2xl font-semibold tabular-nums">{ok ? `${money(ok.balance, ok.currency)} left` : 'No reading yet'}</div>
       {ok && ok.total_credits !== null && (
         <div className="text-xs text-[var(--ink-dim)]">{money(ok.total_usage, ok.currency)} used of {money(ok.total_credits, ok.currency)} bought</div>
       )}
@@ -370,8 +370,8 @@ function UsageLedger({ claudeConfigured, onSelectBucketZone }: { claudeConfigure
 
 function RunningLink() {
   const liveCount = useLiveCount();
-  return <Link to="/usage/live" className="ml-auto mb-1 flex items-center gap-1.5 self-center rounded border border-[var(--rule)] px-2 py-0.5 text-sm hover:bg-[var(--paper-sunk)]">
-    <span className="inline-block h-2 w-2 rounded-full bg-[#1f9d63]" />Running now{liveCount !== null ? ` · ${liveCount}` : ''}
+  return <Link to="/usage/live" className="ml-auto mb-1 flex items-center gap-1.5 self-center rounded border border-[var(--rule)] bg-[var(--paper-sunk)] px-2.5 py-0.5 font-mono text-xs uppercase tracking-wider hover:border-[var(--accent)]">
+    <span className="inline-block h-2 w-2 rounded-full bg-[var(--telemetry-ok)]" />Running now{liveCount !== null ? ` · ${liveCount}` : ''}
   </Link>;
 }
 
