@@ -1046,6 +1046,10 @@ def main(argv: list[str] | None = None) -> int:
         context = (f"Mode: paired worker. Board ticket {card['id']}. Work as {name} on this machine. "
                    "Execute only this assignment. Never reassign or close this ticket. Create follow-up tickets or post messages only when the assignment explicitly requires them. The worker manages the lease and records your final reply. "
                    "Start your final reply with BLOCKED if you cannot finish.")
+        if (card.get("contract") or {}).get("evidence"):
+            context += (" On success put EVIDENCE followed by a space and the lowercase merge SHA "
+                        "(draft: SHA-256 of the exact trimmed draft) alone on the first line. "
+                        "Then return the result, or only the reviewed draft for draft tasks.")
         command, meta = build_runtime_command(name, info, runtime, settings, vault, ticket=context)
         env = child_env(os.environ, name, runtime)
         env.update(meta.get("env", {}), ORG_AGENT=name)

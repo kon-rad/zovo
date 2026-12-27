@@ -129,6 +129,22 @@ it('runs a paired ticket through the candidate Agent Dock and records completion
     const origin = 'http://127.0.0.1:' + (server.address() as AddressInfo).port;
     expect(await runBoardTicket(origin, token, vault, new AbortController().signal)).toBe(true);
     expect((await query('SELECT status FROM cards WHERE id=$1', [card.id])).rows[0]).toEqual({ status: 'done' });
+
+    const digest = createHash('sha256').update('Ticket completed').digest('hex');
+    const evidence = { delivery: { kind: 'draft', digest } };
+    const make = async () => (await request(app).post('/api/board/cards').send({
+      title: 'Journal onboarding', assignee: 'cc-writer',
+      contract: { runOn: machine, sourceRevision: 'design-v2', evidence },
+    }).expect(201)).body.card.id;
+    const held = await make();
+    await runBoardTicket(origin, token, vault, new AbortController().signal);
+    expect((await getCard(held)).card).toMatchObject({ status: 'blocked', block_reason: 'Missing or invalid SHA proof' });
+    await expect(finishCard('owner', held, { outcome: 'done' })).rejects.toThrow('verified paired delivery required');
+
+    const verified = await make();
+    await writeFile(executable, '#!/bin/sh\necho EVIDENCE ' + digest + '\necho Ticket completed\n');
+    await runBoardTicket(origin, token, vault, new AbortController().signal);
+    expect((await getCard(verified)).card).toMatchObject({ status: 'done', result: 'Ticket completed' });
   } finally {
     if (server.listening) await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
     await rm(vault, { recursive: true, force: true });

@@ -260,7 +260,7 @@ export const routes: FeatureRoutes = ({ vaultRoot, sessionGate }) => {
     const token = hostToken(req);
     const input = z.union([z.object({}).strict(), z.object({
       id: z.string().min(1), run: z.string().min(1), done: z.boolean().optional(), result: z.string().max(4000).optional(),
-      revision: z.string().regex(/^[a-f0-9]{64}$/).optional(),
+      revision: z.string().regex(/^[a-f0-9]{64}$/).optional(), proof: z.unknown().optional(),
     }).strict()]).safeParse(req.body);
     if (!input.success) throw new HttpError(400, 'Invalid board lease');
     const db = await pool.connect();

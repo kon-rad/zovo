@@ -1,10 +1,11 @@
+import { checkDelivery } from './board-evidence.js';
 import { createHash } from 'node:crypto';
 import { BoardContractSchema } from '@secondbrain/contracts/board';
 import type { PoolClient } from 'pg';
 import { config } from '../config.js';
 
 const instructions = BoardContractSchema.pick({
-  objective: true, scope: true, returns: true, verification: true, budget: true, sourceRevision: true,
+  evidence: true, objective: true, scope: true, returns: true, verification: true, budget: true, sourceRevision: true,
 });
 
 const bytes = (value: unknown) => Buffer.byteLength(JSON.stringify(value));
@@ -39,7 +40,7 @@ async function handoff(db: PoolClient, id: string) {
 }
 
 // The machine comes only from the authenticated pairing. A ticket supplies text, never an executable.
-export async function pairedBoard(db: PoolClient, machine: string, input: { id?: string; run?: string; done?: boolean; result?: string; revision?: string }) {
+export async function pairedBoard(db: PoolClient, machine: string, input: { id?: string; run?: string; done?: boolean; result?: string; revision?: string; proof?: unknown }) {
   if (!input.id) {
     const { rows: [card] } = await db.query(`SELECT k.id,k.assignee,k.board_slug FROM cards k
       JOIN org_agents_effective a ON a.name=k.assignee
@@ -55,19 +56,27 @@ export async function pairedBoard(db: PoolClient, machine: string, input: { id?:
     const run = await db.query('SELECT id::text FROM card_runs WHERE card_id=$1 AND finished_at IS NULL', [card.id]);
     return { ...await handoff(db, card.id), run: run.rows[0].id };
   }
-  const { rows: [lease] } = await db.query(`SELECT k.assignee FROM cards k JOIN card_runs r ON k.id=r.card_id
+  const { rows: [lease] } = await db.query(`SELECT k.id,k.assignee,k.repo,k.contract ? 'evidence' AS gated,
+    k.contract->'evidence' AS evidence FROM cards k JOIN card_runs r ON k.id=r.card_id
     WHERE k.id=$1 AND k.contract->>'runOn'=$2 AND r.id::text=$3 AND k.status='running'
     AND r.finished_at IS NULL AND r.lease_until>now() FOR UPDATE OF k,r`, [input.id,machine,input.run]);
   if (!lease) return null;
   if (input.done === undefined) {
     await db.query('SELECT board_card_heartbeat($1,$2,NULL,NULL,5)', [lease.assignee,input.id]);
   } else {
-    const changed = !!input.revision && (await handoff(db, input.id)).revision !== input.revision;
+    const current = await handoff(db, input.id);
+    const changed = !!input.revision && current.revision !== input.revision;
+    const delivery = lease.gated ? await checkDelivery(db, lease, input.run!, current.revision, input.result ?? '', input.proof,
+      !input.done ? input.result || 'Worker blocked' : !input.revision || changed || current.refreshRequired
+        ? 'Missing or stale instruction revision' : '') : null;
+    const missing = delivery?.missing;
+    const done = input.done && !missing;
     const result = changed
       ? (`Reconcile changed instructions or dependency results with zovo board show ${input.id} --json before using this output.\n` + (input.result ?? '')).slice(0,4000)
       : input.result;
-    await db.query('SELECT board_card_finish($1,$2,$3,$4,$5,NULL,NULL,NULL,NULL)', [
-      lease.assignee,input.id,input.done ? 'done' : 'blocked',result,input.done ? null : 'tool-error',
+    await db.query('SELECT board_card_finish($1,$2,$3,$4,$5,$6,NULL,NULL,NULL)', [
+      lease.assignee,input.id,done ? 'done' : 'blocked',missing || result,done ? null : 'tool-error',
+      delivery ? JSON.stringify(delivery.verification) : null,
     ]);
     return { active: true, changed };
   }

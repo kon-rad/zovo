@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 
 const dock = fileURLToPath(new URL('../../../../addons/agent-dock/bin/agent-dock', import.meta.url));
 
-type Ticket = { revision?: string; refreshRequired?: boolean; id: string; run: string; assignee: string; title: string; body: string | null;
+type Ticket = { contract?: { evidence?: { delivery: { kind: string } } }; revision?: string; refreshRequired?: boolean; id: string; run: string; assignee: string; title: string; body: string | null;
   comments?: { id: number; author: string; body: string; created_at: string }[] };
 
 // Pairing selects the worker. Agent Dock selects the local persona, runtime and model exactly as for a chat.
@@ -31,6 +31,7 @@ export async function runBoardTicket(origin: string, token: string, vault: strin
     { cwd: vault, env, detached: true, stdio: 'pipe' });
   let output = '';
   let prefix = '';
+  let length = 0;
   let lost = false;
   const stop = () => {
     lost = true;
@@ -43,8 +44,9 @@ export async function runBoardTicket(origin: string, token: string, vault: strin
     void post(lease).then(active => { if (!active) stop(); }).catch(stop);
   }, 30000);
   child.stdout.setEncoding('utf8').on('data', chunk => {
-    if (prefix.length < 128) prefix = (prefix + chunk).slice(0,128);
-    output = (output + chunk).slice(-4000);
+    if (prefix.length < 512) prefix = (prefix + chunk).slice(0,512);
+    length += chunk.length;
+    output = (output + chunk).slice(-4096);
   });
   child.stderr.resume();
   child.stdin.on('error', () => {});
@@ -56,9 +58,14 @@ export async function runBoardTicket(origin: string, token: string, vault: strin
   clearInterval(timer);
   signal.removeEventListener('abort', stop);
   if (!lost) {
-    const done = code === 0 && !!output.trim() && !/^BLOCKED/i.test(prefix.trim());
-    const result = output.trim() || 'Agent Dock returned no response (exit ' + code + ')';
-    await post({ ...lease, revision: card.revision, done, result });
+    const header = !!card.contract?.evidence && /^EVIDENCE ([a-f0-9]{40}|[a-f0-9]{64})\r?\n/.exec(prefix);
+    const proof = header ? { sha: header[1] } : undefined;
+    const offset = header ? header[0].length : 0;
+    const prose = output.slice(Math.max(0, offset - (length - output.length))).slice(-4000);
+    const oversized = card.contract?.evidence?.delivery.kind === 'draft' && length - offset > 4000;
+    const done = code === 0 && !!prose.trim() && !/^BLOCKED/i.test(prefix.slice(offset).trim()) && !oversized;
+    const result = oversized ? 'Draft exceeds 4000 characters' : prose.trim() || 'Agent Dock returned no response (exit ' + code + ')';
+    await post({ ...lease, revision: card.revision, done, proof, result });
   }
   return true;
 }

@@ -315,3 +315,39 @@ Start with one ready, unassigned card created by the owner. Put the mission in i
 
 5. Review the predicted IDs and statuses. Set `dryRun` to false to commit. A preview rolls back and reserves no work. The first commit returns 201. Repeating the same ordered arrays returns 200 with zero created. A different committed payload returns 409. The budget is 1–32 children per parent. Each child inherits the parent board and tracker tags. Only local keys can become links. The scope is an instruction to the worker. Text is not a filesystem sandbox. A machine name selects the existing paired claim path and does not guarantee an online worker.
 6. GET as owner for the grant, done/total counts and children with keys, IDs, owners, dependencies, checks and live statuses. The parent stays unassigned. Child tickets carry no planning credential. The ordinary board handles dependency release and the paired worker runs ready cards.
+
+## Verified paired delivery and later measurements
+
+An owner session can create a card with `POST /api/board/cards` using this synthetic example. Omit `evidence` for the existing finish behavior. Use a known PR and its reviewed head. Set the card's repository to the repository name and pin the full GitHub slug in the contract.
+
+```json
+{
+  "title": "Verify journal onboarding",
+  "assignee": "builder",
+  "repo": "journal",
+  "contract": {
+    "runOn": "studio",
+    "objective": "Increase first entries in new accounts",
+    "scope": ["First-entry prompt"],
+    "evidence": {
+      "delivery": {
+        "kind": "code", "repo": "sample/journal", "pr": 12,
+        "head": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "ci": ["build"], "ui": ["first entry"]
+      },
+      "metric": {
+        "definition": "Fraction of new accounts with a first entry",
+        "baseline": 0.2, "target": 0.4, "direction": "atLeast",
+        "start": "2030-01-01T00:00:00Z", "end": "2030-01-08T00:00:00Z",
+        "source": "synthetic funnel"
+      }
+    }
+  }
+}
+```
+
+On success, start the final response with `EVIDENCE <merge-sha>` on its own line and put the summary below. The worker sends the SHA separately from the last 4,000 characters. The server verifies the PR was merged into main at that commit and that each named GitHub Actions check succeeded on the merge commit. Set `ui` to an empty array only when no UI check is required. Use trusted, distinct job names from protected workflows. Only public GitHub repositories are supported. Inaccessible, incomplete, ambiguous or failed checks block the card. Inspect the missing check in card detail, correct it and retry with a fresh lease.
+
+For a reviewed campaign draft, replace delivery with `{"kind":"draft","digest":"<64 lowercase hex characters>"}`. Pin SHA-256 over the trimmed UTF-8 draft. Return the digest after `EVIDENCE` and the exact draft below it, up to 4,000 characters including trailing newlines. This verifies a specific draft. Publication is outside the contract.
+
+Delivery releases dependencies. An optional metric stays pending until the observation window closes and an owner session submits a measurement to `POST /api/board/cards/<id>/observation`. Copy the string run and revision from the card's evidence-delivery event. Include `value`, positive integer `sampleSize` and the exact configured `source`. The owner attests the data. No analytics are fetched. Use `atMost` for lower-is-better metrics. Replaying an identical sample returns the same outcome. A conflicting sample is refused. A miss adds one proposal to that run's history. It grants no work, spending or publishing permission.
