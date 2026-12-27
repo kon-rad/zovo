@@ -98,7 +98,7 @@ it('runs a paired ticket through the candidate Agent Dock and records completion
   const machine = 'board-worker-fixture';
   const token = randomBytes(32).toString('base64url');
   const card = await createCard('owner', {
-    title: 'Run the local fixture', assignee: 'cc-writer', work: 'coding', contract: { runOn: machine },
+    title: 'Run the local fixture', assignee: 'cc-writer', work: 'coding', contract: { runOn: machine, objective: 'Journal onboarding', sourceRevision: 'design-v2' },
   });
   await query('INSERT INTO hc_tokens(token_hash,machine) VALUES ($1,$2)',
     [createHash('sha256').update(token).digest('hex'), machine]);
@@ -115,6 +115,7 @@ it('runs a paired ticket through the candidate Agent Dock and records completion
       '#!/bin/sh',
       'test "$ORG_AGENT" = cc-writer || exit 1',
       'test -z "$SECONDBRAIN_HOST_TOKEN" || exit 1',
+      'case "$*" in *"Journal onboarding"*"design-v2"*) ;; *) exit 2 ;; esac',
       'for arg do',
       '  if [ "$arg" = --dangerously-skip-permissions ]; then echo "Ticket completed"; exit 0; fi',
       'done',

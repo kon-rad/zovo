@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 
 const dock = fileURLToPath(new URL('../../../../addons/agent-dock/bin/agent-dock', import.meta.url));
 
-type Ticket = { id: string; run: string; assignee: string; title: string; body: string | null;
+type Ticket = { revision?: string; refreshRequired?: boolean; id: string; run: string; assignee: string; title: string; body: string | null;
   comments?: { id: number; author: string; body: string; created_at: string }[] };
 
 // Pairing selects the worker. Agent Dock selects the local persona, runtime and model exactly as for a chat.
@@ -20,6 +20,11 @@ export async function runBoardTicket(origin: string, token: string, vault: strin
   const card = await post({}).catch(error => { console.error('Board poll failed', error.message); return null; });
   if (!card || signal.aborted) return false;
   const lease = { id: card.id, run: card.run };
+  if (card.refreshRequired) {
+    await post({ ...lease, revision: card.revision, done: false,
+      result: `BLOCKED: Refresh essential scope with zovo board show ${card.id} --json and reconcile before retrying.` });
+    return true;
+  }
   const env = { ...process.env };
   delete env.SECONDBRAIN_HOST_TOKEN;
   const child = spawn('python3', [dock, 'board-run'],
@@ -53,7 +58,7 @@ export async function runBoardTicket(origin: string, token: string, vault: strin
   if (!lost) {
     const done = code === 0 && !!output.trim() && !/^BLOCKED/i.test(prefix.trim());
     const result = output.trim() || 'Agent Dock returned no response (exit ' + code + ')';
-    await post({ ...lease, done, result });
+    await post({ ...lease, revision: card.revision, done, result });
   }
   return true;
 }
