@@ -336,6 +336,29 @@ function NewCard({ board, chart, onCreated }: { board: string | undefined; chart
   );
 }
 
+export function Delivery({ detail }: { detail: BoardCardDetail }) {
+  const spec = detail.card.contract.evidence;
+  if (!spec) return null;
+  const run = String(detail.runs[0]?.id);
+  const receipt = (kind: string) => detail.events.find(e => e.kind === 'evidence-' + kind && e.payload?.['run'] === run)?.payload;
+  const delivery = receipt('delivery');
+  const observation = receipt('outcome');
+  const proposal = receipt('proposal');
+  const metric = spec.metric;
+  return <section className="workspace-panel space-y-2 p-[var(--space)] text-sm break-words">
+    <h3>Delivery · {String(delivery?.['status'] ?? 'pending')}</h3>
+    {spec.delivery.kind === 'code' && <p>{spec.delivery.repo} #{spec.delivery.pr} · {[...spec.delivery.ci,...spec.delivery.ui].join(', ')}</p>}
+    {delivery && <p className="break-all">Run {run} · {String(delivery['missing'] || delivery['sha'])}</p>}
+    <h3>Outcome · {metric ? String(observation?.['outcome'] ?? 'pending') : 'unmeasured'}</h3>
+    {metric && <>
+      <p>{metric.definition} · baseline {metric.baseline} · target {metric.direction === 'atLeast' ? '≥' : '≤'} {metric.target}</p>
+      <p>{metric.start} to {metric.end} · {metric.source}</p>
+      {observation && <p>Measured {String(observation['value'])} · sample size {String(observation['sampleSize'])}</p>}
+    </>}
+    {proposal && <p>Proposal for {String(proposal['objective'])} · {String(proposal['proposal'])}</p>}
+  </section>;
+}
+
 function Contract({ c }: { c: BoardCard['contract'] }) {
   const entries = Object.entries(c ?? {}).filter(([key, v]) => !['cybazaarJobId', 'deskJobRef'].includes(key) && v !== undefined && v !== null && !(Array.isArray(v) && !v.length));
   if (!entries.length) return null;
@@ -442,6 +465,7 @@ function CardPanel({ id, chart, onClose }: { id: string; chart: OrgChart | null;
             {c.block_reason && <p className="rounded border border-[var(--warn)] p-2 text-sm">⛔ {c.block_kind}: {c.block_reason}</p>}
             {c.body && <VaultMarkdown text={c.body} />}
             <Contract c={c.contract} />
+            <Delivery detail={d!} />
             {c.result && (
               <section className="workspace-panel p-[var(--space)]">
                 <h3 className="text-xs font-semibold uppercase text-[var(--ink-dim)]">Result</h3>

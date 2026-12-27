@@ -268,3 +268,9 @@ CLI as agents. No web endpoint, server database or cloud scheduler is involved.
 ### Bounded board plans
 
 The [plan API](kanban-board.md#plan-a-bounded-objective-over-http) locks the source card for grant rotation and submission. The server-only board_plans row binds one parent to a plan key, an owner grant, a capability digest and the first committed proposal. The proposal preserves request order for replay comparison. The board module topologically sorts local keys, derives fixed card IDs and calls board_card_create on the same transaction client for every child. A preview rolls back to a savepoint. Any failed insertion aborts the transaction. Progress reads live cards by derived ID. No additional dispatcher or tracker is required.
+
+### Paired board evidence
+
+The [board contract](kanban-board.md#verified-paired-delivery-and-later-measurements) is part of the instruction revision. The authenticated machine supplies a candidate SHA alongside the card, run and revision. Under the existing card and lease locks the server verifies the reviewed draft digest or reads only fixed GitHub REST paths for the pinned pull and merge checks, with redirects disabled and an eight-second total deadline. It stores the checked receipt on the run, emits a board event and forwards verification to the existing project ledger. A database trigger guards transitions that would release dependants. Cards without evidence keep their original behavior.
+
+Observations serialize on the card row and reference the latest verified run. Card events carry the measurement, original objective and proposal. The board detail view selects only the current run. A proposal has no dispatcher, command or grant.

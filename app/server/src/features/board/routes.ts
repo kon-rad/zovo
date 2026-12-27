@@ -1,3 +1,5 @@
+import { EvidenceSchema } from '@secondbrain/contracts/board';
+import { observe, observation } from '../../hosts/board-evidence.js';
 import { Grant, Proposal, grantPlan, materialize, readPlan } from './plans.js';
 import { createHash } from 'node:crypto';
 import { Router, type Request, type RequestHandler, type Response } from 'express';
@@ -13,7 +15,7 @@ import {
   type QueryableDb,
 } from '../../auth/principal.js';
 import { config } from '../../config.js';
-import { pool } from '../../db.js';
+import { pool, withTransaction } from '../../db.js';
 import { HostRegistryStore } from '../../hosts/registry.js';
 import { isAdvisory, type HostRegistry } from '@secondbrain/contracts/hosts';
 import { taskContract } from '@secondbrain/contracts/tasks';
@@ -73,6 +75,7 @@ const NodeCommandBody = z.strictObject({
 const RegistryApplyBody = z.strictObject({ baseRevision: Revision.nullable(), revision: Revision });
 const EnrollmentBody = z.strictObject({ machine: MachineId });
 const Contract = z.object({
+  evidence: EvidenceSchema.optional(),
   runOn: z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/).optional(),
   sourceRevision: z.string().min(1).max(500).optional(),
   objective: z.string().max(4000).optional(),
@@ -282,6 +285,14 @@ export function boardRouter(opts: BoardRouterOptions = {}): Router {
     res.json(response);
   }));
 
+  router.post('/cards/:id/observation', wrap(async (req, res) => {
+    const c = requireOwner(res, 'record an observation');
+    if (c.viaToken) throw new HttpError(403, 'An owner session is required');
+    const sample = parseOr400(observation, req.body);
+    const id = parseOr400(Id, req.params['id']);
+    res.json(await withTransaction(client => observe(client,id,sample,c.name)));
+  }));
+
   router.get('/cards/:id', wrap(async (req, res) => {
     const id = parseOr400(Id, req.params['id']);
     checkAgentBoardScope(req, 'read', id);
@@ -411,6 +422,12 @@ export function boardRouter(opts: BoardRouterOptions = {}): Router {
   router.post('/cards', wrap(async (req, res) => {
     checkAgentBoardScope(req, 'create');
     const b = parseOr400(NewCardBody, req.body);
+    if (b.contract?.evidence) {
+      const d = b.contract.evidence.delivery;
+      if (requireOwner(res, 'set evidence requirements').viaToken) throw new HttpError(403, 'An owner session is required');
+      if (!b.contract.runOn || (d.kind === 'code' && b.repo !== d.repo.split('/')[1]))
+        throw new HttpError(400, 'Evidence requires a paired machine and matching code repository');
+    }
     const me = await agentOf(caller(res));
     // Only the owner UI can replay a create. Scope the fixed ID to the caller,
     // random form nonce and validated payload. Never accept a card ID from input.

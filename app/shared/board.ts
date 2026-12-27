@@ -4,7 +4,26 @@ export const BOARD_STATUSES = ['triage', 'todo', 'scheduled', 'ready', 'running'
 export const BoardStatusSchema = z.enum(BOARD_STATUSES);
 export type BoardStatus = z.infer<typeof BoardStatusSchema>;
 
+const label = z.string().trim().min(1).max(200);
+const commit = z.string().regex(/^[a-f0-9]{40}$/);
+export const EvidenceSchema = z.strictObject({
+  delivery: z.discriminatedUnion('kind', [
+    z.strictObject({
+      kind: z.literal('code'), repo: z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9-]{0,38}\/[a-zA-Z0-9_][a-zA-Z0-9._-]{0,99}$/),
+      pr: z.number().int().positive(), head: commit,
+      ci: z.array(label).min(1).max(20), ui: z.array(label).max(20),
+    }),
+    z.strictObject({ kind: z.literal('draft'), digest: z.string().regex(/^[a-f0-9]{64}$/) }),
+  ]),
+  metric: z.strictObject({
+    definition: label, baseline: z.number(), target: z.number(), direction: z.enum(['atLeast','atMost']),
+    start: z.iso.datetime(), end: z.iso.datetime(), source: label,
+  }).refine(m => Date.parse(m.start) < Date.parse(m.end)).optional(),
+});
+export type Evidence = z.infer<typeof EvidenceSchema>;
+
 export const BoardContractSchema = z.object({
+  evidence: EvidenceSchema.optional(),
   runOn: z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/).optional(),
   sourceRevision: z.string().min(1).max(500).optional(),
   objective: z.string().optional(), returns: z.array(z.string()).optional(),
