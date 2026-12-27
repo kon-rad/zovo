@@ -264,3 +264,7 @@ The CLI commits batches atomically. A per-user LaunchAgent takes a file lock,
 claims one eligible row and supervises the foreground process group. A stale
 running row becomes interrupted on recovery. The Renders pane reads the same
 CLI as agents. No web endpoint, server database or cloud scheduler is involved.
+
+### Bounded board plans
+
+The [plan API](kanban-board.md#plan-a-bounded-objective-over-http) locks the source card for grant rotation and submission. The server-only board_plans row binds one parent to a plan key, an owner grant, a capability digest and the first committed proposal. The proposal preserves request order for replay comparison. The board module topologically sorts local keys, derives fixed card IDs and calls board_card_create on the same transaction client for every child. A preview rolls back to a savepoint. Any failed insertion aborts the transaction. Progress reads live cards by derived ID. No additional dispatcher or tracker is required.

@@ -275,3 +275,43 @@ zovo board import /tmp/local-board.json --board exo               # upserts by i
 - [modules.md](modules.md#board) - the `board` module: page, CLI, settings, timers, and how it sits next to the org and the tracker.
 - [configuration.md](configuration.md) - `BOARD_URL`, `BOARD_TOKEN`, `BOARD_LEASE_MINUTES`.
 - [architecture.md](architecture.md) - where the board's record sits relative to the vault, the index and the other modules.
+
+## Plan a bounded objective over HTTP
+
+Start with one ready, unassigned card created by the owner. Put the mission in its title and the source material in its body. Tracker tags are optional. All paths below are relative to `/api/board/cards/{parentId}/plan`. Use JSON over HTTPS.
+
+1. In the owner session, GET the path. Copy `sourceRevision`, a digest of the current source card. Any change to that record invalidates the approval. This revision refers to the board source, not a Git checkout.
+2. In the same session POST to `/grant` with the following fields. Replace the revision placeholder and use registered bot and paired machine names.
+
+```json
+{
+  "objective": "Improve first-entry completion",
+  "metric": "first entries / starts",
+  "target": "80%",
+  "scope": "journal onboarding",
+  "sourceRevision": "<digest from GET>",
+  "planner": "lead",
+  "personas": ["designer", "builder"],
+  "machine": "studio",
+  "budget": 4
+}
+```
+
+3. Give the named planner the returned `planKey` and confidential `capability` through a private credential channel. Keep the capability out of tickets, prompts, URLs and logs. Only its hash is stored. Reissuing the grant before commit invalidates the old capability. A change to the objective or target needs a new owner grant. A committed parent is sealed, so use a fresh objective card for a new campaign.
+4. The planner POSTs to the base path with its own board bearer credential (agent principals need board create scope) and the capability in `X-Plan-Grant`. Ordinary board assignment rules still apply. A planning agent can generate the following proposal from the objective and metric. Declare each local dependency by key, in any order.
+
+```json
+{
+  "planKey": "<key from grant>",
+  "dryRun": true,
+  "children": [
+    {"key":"baseline","owner":"builder","deliverable":"Baseline UI test","verification":"Run first-save spec","deps":[]},
+    {"key":"design","owner":"designer","deliverable":"Shorter entry form design","verification":"Review mockup","deps":[]},
+    {"key":"implement","owner":"builder","deliverable":"Updated entry form","verification":"Repeat first-save spec","deps":["baseline","design"]},
+    {"key":"measure","owner":"designer","deliverable":"Completion report","verification":"Compare first entries / starts against 80%","deps":["implement"]}
+  ]
+}
+```
+
+5. Review the predicted IDs and statuses. Set `dryRun` to false to commit. A preview rolls back and reserves no work. The first commit returns 201. Repeating the same ordered arrays returns 200 with zero created. A different committed payload returns 409. The budget is 1–32 children per parent. Each child inherits the parent board and tracker tags. Only local keys can become links. The scope is an instruction to the worker. Text is not a filesystem sandbox. A machine name selects the existing paired claim path and does not guarantee an online worker.
+6. GET as owner for the grant, done/total counts and children with keys, IDs, owners, dependencies, checks and live statuses. The parent stays unassigned. Child tickets carry no planning credential. The ordinary board handles dependency release and the paired worker runs ready cards.

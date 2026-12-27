@@ -1,3 +1,4 @@
+import { Grant, Proposal, grantPlan, materialize, readPlan } from './plans.js';
 import { createHash } from 'node:crypto';
 import { Router, type Request, type RequestHandler, type Response } from 'express';
 import { z } from 'zod';
@@ -383,6 +384,27 @@ export function boardRouter(opts: BoardRouterOptions = {}): Router {
       new HostService(pool, registry, client).issueCode(b.machine)));
     noStore(res);
     res.json({ machine: b.machine, code: issued.code });
+  }));
+
+  const planPath = '/cards/:id/plan';
+  router.get(planPath, wrap(async (req, res) => {
+    if (caller(res).viaToken) throw new HttpError(403, 'Owner session required');
+    noStore(res);
+    res.json(await readPlan(parseOr400(Id, req.params['id']), owner));
+  }));
+  router.post(planPath + '/grant', wrap(async (req, res) => {
+    if (caller(res).viaToken) throw new HttpError(403, 'Owner session required');
+    noStore(res);
+    res.status(201).json(await grantPlan(parseOr400(Id, req.params['id']), owner, parseOr400(Grant, req.body)));
+  }));
+  router.post(planPath, wrap(async (req, res) => {
+    const c = caller(res);
+    if (!c.viaToken || c.principal?.kind === 'host') throw new HttpError(403, 'Planner token required');
+    checkAgentBoardScope(req, 'create');
+    noStore(res);
+    const result = await materialize(parseOr400(Id, req.params['id']), owner, c.name,
+      req.get('X-Plan-Grant') ?? '', parseOr400(Proposal, req.body));
+    res.status(result.created ? 201 : 200).json(result);
   }));
 
   // Create and assign go through the org's verbs: the repo rule and the team mention live there.
