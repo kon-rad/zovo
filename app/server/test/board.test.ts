@@ -726,3 +726,61 @@ describe('cli-board parity: --repo/--ship-now on assign, redo, unknown flags', (
 });
 
 afterAll(() => setDatabaseUrl(ownerUrl));
+
+it('materializes a bounded onboarding objective once under concurrent planner retries', async () => {
+  const app = createApp({ modules: ALL_MODULES, board: { owner: 'owner' } });
+  const parent = await createCard('owner', { title: 'Improve first-entry completion' });
+  const url = '/api/board/cards/' + parent.id + '/plan';
+  const token = (await createToken('atlas')).token;
+  const auth = 'Bearer ' + token;
+  const progress = () => request(app).get(url).expect(200);
+  const grant = { objective: parent.title, metric: 'first entries / starts', target: '80%', scope: 'journal onboarding',
+    sourceRevision: (await progress()).body.sourceRevision, planner: 'atlas', personas: ['rune','vera','lena'], machine: 'studio', budget: 4 };
+  await request(app).post(url + '/grant').set('Authorization', auth).send(grant).expect(403);
+  const issue = async () => (await request(app).post(url + '/grant').send(grant).expect(201)).body;
+  const old = await issue();
+  const { capability, planKey } = await issue();
+  const children = [
+    { key: 'measure', deliverable: 'Completion report', verification: 'Compare first entries / starts against 80%', owner: 'vera', deps: ['implement'] },
+    { key: 'baseline', deliverable: 'Baseline UI test', verification: 'Run first-save spec', owner: 'vera', deps: [] },
+    { key: 'design', deliverable: 'Shorter first-entry form design', verification: 'Review mockup', owner: 'rune', deps: [] },
+    { key: 'implement', deliverable: 'Updated first-entry form', verification: 'Run baseline spec again', owner: 'rune', deps: ['baseline','design'] },
+  ];
+  const send = (body: object, proof = capability, credential = auth) => request(app).post(url)
+    .set('Authorization', credential).set('X-Plan-Grant', proof).send({ planKey, ...body });
+  await request(app).post(url).set('Authorization', auth).send({ planKey, children }).expect(403);
+  await send({ children }, old.capability).expect(403);
+  await send({ children }, capability, 'Bearer ' + (await createToken('vera')).token).expect(403);
+  await send({ children: [{ ...children[0], project: 'elsewhere' }, ...children.slice(1)] }).expect(400);
+  await send({ children, target: '50%' }).expect(400);
+  await send({ children, objective: 'Change mission' }).expect(400);
+  for (const patch of [{ owner: 'sol' }, { deps: ['measure'] }, { deps: ['another/project'] }]) {
+    await send({ children: [{ ...children[0], ...patch }, ...children.slice(1)] }).expect(400);
+  }
+  await send({ children: [...children, { ...children[0], key: 'extra' }] }).expect(400);
+  // The final insertion fails the board's cross-team assignment rule after both roots were inserted.
+  await send({ children: [{ ...children[0], owner: 'lena' }, ...children.slice(1)] }).expect(400);
+  expect((await query('SELECT id FROM cards')).rows).toHaveLength(1);
+  const start = performance.now();
+  const preview = (await send({ children, dryRun: true }).expect(200)).body;
+  const mid = performance.now();
+  expect((await query('SELECT id FROM cards')).rows).toHaveLength(1);
+  const results = await Promise.all([send({ children }), send({ children })]);
+  expect(results.map(r => r.status).sort()).toEqual([200,201]);
+  process.stdout.write('onboarding preview ms ' + (mid-start) + ' concurrent ms ' + (performance.now()-mid) + '\n');
+  expect(results.map(r => r.body.created).sort()).toEqual([0,4]);
+  expect((await progress()).body.children).toEqual(preview.children);
+  expect(preview.children.map((c: any) => [c.key,c.status])).toEqual([
+    ['baseline','ready'], ['design','ready'], ['implement','todo'], ['measure','todo']]);
+  expect((await query('SELECT * FROM card_deps')).rows).toHaveLength(3);
+  expect((await query('SELECT id FROM cards')).rows).toHaveLength(5);
+  await send({ children: children.slice(1) }).expect(409);
+  await moveCard('owner', preview.children[0].id, 'done');
+  expect((await progress()).body.children[2].status).toBe('todo');
+  await moveCard('owner', preview.children[1].id, 'done');
+  expect((await progress()).body.children[2].status).toBe('ready');
+  expect((await progress()).body.done).toBe(2);
+  await query("UPDATE cards SET title='Different mission' WHERE id=$1", [parent.id]);
+  await send({ children }).expect(409);
+  await request(app).post(url + '/grant').send({ ...grant, target: '90%' }).expect(409);
+});
