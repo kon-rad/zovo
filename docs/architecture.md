@@ -6,6 +6,10 @@ Board, Org, Knowledge Base, Usage & Sessions and Brain Map share desktop and mob
 
 Zovo coordinates a company of AI agents. A human owner defines the roster and rules. The CLI and web app give people and agents access to the same work. Runtimes execute assignments, PostgreSQL stores their history and the private vault holds the files the team works on.
 
+## Paired board execution
+
+The [bounded handoff](board-design.md#paired-worker-handoff) travels from the authenticated node route through `paired-board.ts` and `board-worker.ts` to Agent Dock over stdin. The server selects instructions, verifies the lease and compares revisions. Agent Dock validates scheduled inputs and chooses the local runtime. The worker retains the existing completion rules.
+
 ## Follow a card through the code
 
 Consider [Bolt’s setup review](cli.md#give-an-agent-a-brief). Paths below are relative to the public repository, or to `.zovo/` inside a vault.

@@ -38,6 +38,7 @@ export interface Board {
 
 /** The card's contract: what the dispatcher reads instead of parsing prose headings. */
 export interface Contract {
+  sourceRevision?: string;
   runOn?: string;
   objective?: string;
   returns?: string[];
