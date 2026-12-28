@@ -76,6 +76,7 @@ const RegistryApplyBody = z.strictObject({ baseRevision: Revision.nullable(), re
 const EnrollmentBody = z.strictObject({ machine: MachineId });
 const Contract = z.object({
   evidence: EvidenceSchema.optional(),
+  requiredModel: z.string().trim().min(1).max(200).optional(),
   runOn: z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/).optional(),
   sourceRevision: z.string().min(1).max(500).optional(),
   objective: z.string().max(4000).optional(),

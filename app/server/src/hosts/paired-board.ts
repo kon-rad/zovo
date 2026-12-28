@@ -5,8 +5,18 @@ import type { PoolClient } from 'pg';
 import { config } from '../config.js';
 
 const instructions = BoardContractSchema.pick({
-  evidence: true, objective: true, scope: true, returns: true, verification: true, budget: true, sourceRevision: true,
+  requiredModel: true, evidence: true, objective: true, scope: true, returns: true, verification: true, budget: true, sourceRevision: true,
 });
+
+// Older paired briefs put this explicit fail-closed instruction in prose.
+// Never use a ticket value as a runtime flag.
+function requirement(card: { contract: Record<string, unknown>; body: string | null }) {
+  if ('requiredModel' in card.contract) {
+    const parsed = BoardContractSchema.shape.requiredModel.safeParse(card.contract.requiredModel);
+    return parsed.success ? parsed.data : null;
+  }
+  return card.body?.match(/\bUse\s+([\w./:-]+)\s+if a per-run override exists[;,]\s*otherwise report (?:a )?blocker\b/i)?.[1];
+}
 
 const bytes = (value: unknown) => Buffer.byteLength(JSON.stringify(value));
 const digest = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
@@ -17,6 +27,8 @@ async function handoff(db: PoolClient, id: string) {
   const { rows: [card] } = await db.query(`SELECT id,title,body,assignee,board_slug,area_slug,project_slug,repo,contract
     FROM cards WHERE id=$1`, [id]);
   const contract = instructions.safeParse(card.contract ?? {});
+  const required = requirement(card);
+  if (contract.success && required) contract.data.requiredModel = required;
   const { rows: dependencies } = await db.query(`SELECT p.id,p.status,
     encode(sha256(convert_to(p.result,'UTF8')),'hex') AS result_revision
     FROM card_deps d JOIN cards p ON p.id=d.depends_on WHERE d.card_id=$1 ORDER BY p.id`, [id]);
@@ -40,16 +52,25 @@ async function handoff(db: PoolClient, id: string) {
 }
 
 // The machine comes only from the authenticated pairing. A ticket supplies text, never an executable.
-export async function pairedBoard(db: PoolClient, machine: string, input: { id?: string; run?: string; done?: boolean; result?: string; revision?: string; proof?: unknown }) {
+export async function pairedBoard(db: PoolClient, machine: string, input: {
+  capability?: { card: string; assignee: string; model: string };
+  skip?: string[];
+  id?: string; run?: string; done?: boolean; result?: string; revision?: string; proof?: unknown }) {
   if (!input.id) {
-    const { rows: [card] } = await db.query(`SELECT k.id,k.assignee,k.board_slug FROM cards k
+    const { rows: [card] } = await db.query(`SELECT k.id,k.assignee,k.board_slug,k.contract,k.body FROM cards k
       JOIN org_agents_effective a ON a.name=k.assignee
-      WHERE k.status='ready' AND k.contract->>'runOn'=$1 AND board_dispatch_enabled(k.board_slug)
+      WHERE k.status='ready' AND NOT (k.id=ANY($2::text[])) AND k.contract->>'runOn'=$1 AND board_dispatch_enabled(k.board_slug)
         AND a.retired_at IS NULL AND NOT a.paused AND a.runtime NOT IN ('human','session')
         AND NOT EXISTS (SELECT FROM hc_task_contracts WHERE card_id=k.id)
         AND NOT EXISTS (SELECT FROM card_runs WHERE card_id=k.id AND finished_at IS NULL)
-      ORDER BY k.priority,k.created_at FOR UPDATE OF k SKIP LOCKED LIMIT 1`, [machine]);
+      ORDER BY k.priority,k.created_at FOR UPDATE OF k SKIP LOCKED LIMIT 1`, [machine, input.skip ?? []]);
     if (!card) return null;
+    const required = requirement(card);
+    const cap = input.capability;
+    if (required !== undefined && (!required || !cap || cap.card !== card.id || cap.assignee !== card.assignee || cap.model !== required)) {
+      return { unsupported: { card: card.id, assignee: card.assignee,
+        reason: required ? `Unsupported required model ${required}: no matching launch capability` : 'Invalid required model' } };
+    }
     await db.query("SELECT set_config('board.claim_machine',$1,true)", [machine]);
     const claimed = await db.query('SELECT id FROM board_card_claim(NULL,NULL,$1,5,$2,NULL,$3)', [card.assignee,card.board_slug,card.id]);
     if (!claimed.rows[0]?.id) return null;

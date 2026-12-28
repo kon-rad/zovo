@@ -40,6 +40,7 @@ export interface Board {
 export interface Contract {
   evidence?: import('@secondbrain/contracts/board').Evidence;
   sourceRevision?: string;
+  requiredModel?: string;
   runOn?: string;
   objective?: string;
   returns?: string[];

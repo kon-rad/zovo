@@ -258,7 +258,10 @@ export const routes: FeatureRoutes = ({ vaultRoot, sessionGate }) => {
   });
   host.post('/board', async (req, res) => {
     const token = hostToken(req);
-    const input = z.union([z.object({}).strict(), z.object({
+    const input = z.union([z.strictObject({
+      capability: z.strictObject({ card: z.string().min(1), assignee: z.string().min(1), model: z.string().min(1).max(200) }).optional(),
+      skip: z.array(z.string().min(1)).max(64).optional(),
+    }), z.object({
       id: z.string().min(1), run: z.string().min(1), done: z.boolean().optional(), result: z.string().max(4000).optional(),
       revision: z.string().regex(/^[a-f0-9]{64}$/).optional(), proof: z.unknown().optional(),
     }).strict()]).safeParse(req.body);
@@ -269,7 +272,7 @@ export const routes: FeatureRoutes = ({ vaultRoot, sessionGate }) => {
       const machine = await new HostService(pool, { machines: [], commands: [] }, db).authenticate(token);
       const ticket = await pairedBoard(db, machine, input.data);
       await db.query('COMMIT');
-      res.set('Cache-Control', 'no-store').json({ ticket });
+      res.set('Cache-Control', 'no-store').json(ticket?.unsupported ? { ticket: null, unsupported: ticket.unsupported } : { ticket });
     } catch (error) {
       await db.query('ROLLBACK');
       throw error;

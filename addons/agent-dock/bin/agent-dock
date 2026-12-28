@@ -1026,7 +1026,23 @@ def board_task(card: dict) -> str:
               "zovo board show <dependency-id> --json. Follow vault rules and existing permissions.")
 
 
+def board_model(command: list[str], runtime: str, settings: dict) -> str:
+    # Implicit CLI defaults cannot demonstrate support for a required model.
+    if not settings["runtimes"][runtime].get("enabled", True) or not resolve_command(command[0]):
+        return ""
+    return flag_value(command, "--model", "-m")
+
+
 def main(argv: list[str] | None = None) -> int:
+    if argv is None and sys.argv[1:2] == ["board-model"]:
+        vault = Path.cwd()
+        settings = load_settings(vault)
+        name = sys.argv[2]
+        info = agent_info(vault, settings, name)
+        runtime = pick_runtime(name, info, settings)
+        command, _ = build_runtime_command(name, info, runtime, settings, vault, ticket="preflight")
+        print(board_model(command, runtime, settings))
+        return 0
     if argv is None and sys.argv[1:] == ["board-run"]:
         card = json.load(sys.stdin)
         vault = Path.cwd()
@@ -1051,6 +1067,10 @@ def main(argv: list[str] | None = None) -> int:
                         "(draft: SHA-256 of the exact trimmed draft) alone on the first line. "
                         "Then return the result, or only the reviewed draft for draft tasks.")
         command, meta = build_runtime_command(name, info, runtime, settings, vault, ticket=context)
+        required = (card.get("contract") or {}).get("requiredModel")
+        if required and board_model(command, runtime, settings) != required:
+            print("BLOCKED: required model unavailable after preflight")
+            return 1
         env = child_env(os.environ, name, runtime)
         env.update(meta.get("env", {}), ORG_AGENT=name)
         if runtime == "claude":

@@ -579,3 +579,22 @@ def test_bounded_board_task():
         dock.board_task(dict(card, body="🌱"*10000))
     with pytest.raises(ValueError, match="Refresh"):
         dock.board_task(dict(id=card["id"], title="Legacy", comments=[{"body": "🌱"*8000}]))
+
+
+def test_board_model_rechecked_before_launch(vault, fake_bin, monkeypatch, capsys):
+    import io
+    from unittest.mock import patch
+
+    monkeypatch.chdir(vault)
+    monkeypatch.setattr(dock.sys, "argv", ["agent-dock", "board-model", "bo"])
+    assert dock.main() == 0
+    assert capsys.readouterr().out.strip() == "opus"
+    card = {"id": "t_12345678", "assignee": "bo", "title": "Draft",
+            "contract": {"requiredModel": "opus"}}
+    (vault / "secondbrain.json").write_text(json.dumps({"agentDock": {"defaultRuntime": "agy"}}))
+    monkeypatch.setattr(dock.sys, "argv", ["agent-dock", "board-run"])
+    monkeypatch.setattr(dock.sys, "stdin", io.StringIO(json.dumps(card)))
+    with patch.object(dock.subprocess, "run") as run:
+        assert dock.main() == 1
+        run.assert_not_called()
+    assert "required model unavailable" in capsys.readouterr().out

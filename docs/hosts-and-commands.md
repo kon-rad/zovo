@@ -169,3 +169,11 @@ Delete the command from the agent's `host_commands` and apply. From the next req
 ### Comments in paired board runs
 
 A paired board claim includes the ticket body and its comments ordered by ID, with each comment author, timestamp and body. Agent Dock includes this context in every supported runtime prompt. Workers refresh `zovo board show <id> --json` before reporting a blocker and before finishing to pick up corrections posted during a run. Comments retain their authorship and do not grant additional permissions. An older worker payload without comments remains accepted.
+
+## Required models on paired board cards
+
+Set `requiredModel` in the JSON contract passed to `zovo board create --host studio --contract task.json` and supply the title and assignee as usual. Use the exact model identifier that Agent Dock passes on the command line. Older briefs containing “Use model-a if a per-run override exists; otherwise report blocker” also trigger this check. The structured field takes precedence.
+
+The authenticated worker first receives a card ID, assignee and unsupported reason with no lease. Agent Dock resolves the local launch command without starting the agent. Only an enabled, installed runtime with an explicit matching model flag qualifies. This checks local configuration, not remote provider access. An implicit CLI default, unavailable command or mismatch leaves the card ready with no run. The worker logs the reason and skips it for this poll. Agent Dock checks again at launch in case settings changed. Ticket text never sets a runtime flag or changes a profile.
+
+Upgrade the server before the workers. Older workers receive a null ticket for a constrained card. Unconstrained cards retain the original claim protocol.
