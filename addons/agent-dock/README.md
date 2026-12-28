@@ -319,7 +319,10 @@ Omit after for the next available slot. Set idle_minutes to zero to permit
 work during interactive use. Jobs run one at a time, earliest eligible first.
 The worker samples GPU load twice below 20%, requires normal memory pressure,
 checks a compressed memory ceiling and keeps 20 GiB beyond the disk estimate.
-It uses m1-mem when installed. A memory refusal delays work ten minutes.
+It uses m1-mem when installed. When compressed memory blocks admission and the local
+ComfyUI queue has no running or pending prompts, the worker asks it to unload
+models and free caches once. It waits up to 30 seconds for memory to settle and
+rechecks admission. A continuing memory refusal delays work ten minutes.
 Pressure, low disk and timeouts can stop the running command. External jobs
 are not controlled. No automatic retries after a crash. Inspect partial
 files before resubmitting. Cancellation is for queued jobs only.
