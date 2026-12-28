@@ -323,7 +323,10 @@ It uses m1-mem when installed. When compressed memory blocks admission and the l
 ComfyUI queue has no running or pending prompts, the worker asks it to unload
 models and free caches once. It waits up to 30 seconds for memory to settle and
 rechecks admission. A continuing memory refusal delays work ten minutes.
-Pressure, low disk and timeouts can stop the running command. External jobs
+During execution on hosts with at least 64 GiB, a compression spike between
+24 and 28 GiB gets up to nine seconds to settle while OS pressure stays normal.
+Admission limits still apply to every new job. Pressure, low disk and timeouts
+can stop the running command. External jobs
 are not controlled. No automatic retries after a crash. Inspect partial
 files before resubmitting. Cancellation is for queued jobs only.
 

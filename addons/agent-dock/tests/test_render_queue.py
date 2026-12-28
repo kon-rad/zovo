@@ -117,3 +117,23 @@ def test_interactive_use_does_not_block_legacy_jobs(monkeypatch):
     metrics["IOAccelerator"] = '"Device Utilization %"=50'
     assert available(job).startswith("GPU busy")
     assert scope["EXAMPLE"]["idle_minutes"] == 0
+
+
+def test_running_render_tolerates_brief_compression(monkeypatch):
+    import runpy
+    from types import SimpleNamespace
+
+    scope = runpy.run_path(str(CLI))
+    pressure = scope["pressure"]
+    module = pressure.__globals__
+    monkeypatch.setattr(module["shutil"], "disk_usage", lambda _: SimpleNamespace(free=100 * 2**30))
+    values = {"hw.memsize": str(64 * 2**30), "kern.memorystatus_vm_pressure_level": "1"}
+    monkeypatch.setitem(module, "read", lambda *args: values[args[-1]])
+    values["/usr/bin/vm_stat"] = "page size of 16384 occupied by compressor: 1638400"
+    assert pressure() == "High compressed memory"
+    assert pressure(transient=True) is None
+    values["kern.memorystatus_vm_pressure_level"] = "2"
+    assert pressure(transient=True) == "Memory pressure warning"
+    values["kern.memorystatus_vm_pressure_level"] = "1"
+    values["/usr/bin/vm_stat"] = "page size of 16384 occupied by compressor: 1835008"
+    assert pressure(transient=True) == "High compressed memory"

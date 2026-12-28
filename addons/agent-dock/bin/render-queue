@@ -88,14 +88,16 @@ def number(pattern, text):
     return int(match[1])
 
 
-def pressure(reserve=0):
+def pressure(reserve=0, *, transient=False):
     if shutil.disk_usage(ROOT).free < (20 + reserve) * GIB:
         return "Keep 20 GiB disk free beyond job estimate"
     stats = read("/usr/bin/vm_stat")
     page = number(r"page size of (\d+)", stats)
     compressed = number(r"occupied by compressor:\s+(\d+)", stats) * page
     total = int(read("/usr/sbin/sysctl", "-n", "hw.memsize"))
-    if compressed >= min(24 * GIB, total * .375):
+    # Only allow a short settling interval during execution on large hosts.
+    limit = min(28 * GIB, total * .4375) if transient and total >= 64 * GIB else min(24 * GIB, total * .375)
+    if compressed >= limit:
         return "High compressed memory"
     if int(read("/usr/sbin/sysctl", "-n", "kern.memorystatus_vm_pressure_level")) != 1:
         return "Memory pressure warning"
@@ -193,9 +195,13 @@ def execute(job, directory, lock):
                     time.sleep(1)
                 require(comfy_idle(), "ComfyUI unavailable")
             process = launch(cmd)
+            high_samples = 0
             while process.poll() is None:
                 require(time.monotonic() < deadline, "timeout")
                 problem = pressure()
+                high_samples = high_samples + 1 if problem == "High compressed memory" else 0
+                if 0 < high_samples <= 3:
+                    problem = pressure(transient=True)
                 require(not problem, problem)
                 time.sleep(3)
             require(process.returncode == 0, f"exit {process.returncode}, see run.log")
