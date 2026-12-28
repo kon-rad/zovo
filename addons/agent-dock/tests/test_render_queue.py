@@ -81,9 +81,9 @@ def test_idle_unload(monkeypatch):
     available.return_value = "GPU busy"
     assert check(job) == "GPU busy"
     post.assert_not_called()
-    available.side_effect = [high, "Waiting for user inactivity"]
+    available.side_effect = [high, "GPU busy (20% or higher)"]
     monkeypatch.setitem(module, "pressure", MagicMock(side_effect=[high, None]))
-    assert check(job) == "Waiting for user inactivity"
+    assert check(job) == "GPU busy (20% or higher)"
     post.assert_called_once()
     request = post.call_args.args[0]
     assert request.full_url == "http://127.0.0.1:8188/free"
@@ -96,3 +96,24 @@ def test_idle_unload(monkeypatch):
     monkeypatch.setitem(module, "pressure", lambda *_: high)
     assert check(job) == high
     assert post.call_count == 3
+
+
+def test_interactive_use_does_not_block_legacy_jobs(monkeypatch):
+    import runpy
+    from unittest.mock import MagicMock
+
+    scope = runpy.run_path(str(CLI))
+    available = scope["available"]
+    module = available.__globals__
+    job = dict(scope["EXAMPLE"], idle_minutes=5)
+    monkeypatch.setitem(module, "pressure", lambda _: None)
+    monkeypatch.setattr(module["time"], "sleep", lambda _: None)
+    monkeypatch.setattr(module["shutil"], "which", lambda _: None)
+    metrics = {"IOAccelerator": '"Device Utilization %"=0',
+               "memory_pressure": "free percentage: 80", "sysctl": str(64 * 2**30)}
+    read = MagicMock(side_effect=lambda *args: metrics[args[args.index("-c") + 1] if args[0].endswith("ioreg") else Path(args[0]).name])
+    monkeypatch.setitem(module, "read", read)
+    assert available(job) is None
+    metrics["IOAccelerator"] = '"Device Utilization %"=50'
+    assert available(job).startswith("GPU busy")
+    assert scope["EXAMPLE"]["idle_minutes"] == 0

@@ -20,7 +20,7 @@ import uuid
 
 ROOT = Path.home() / "Library/Application Support/AgentDock/Renders"
 EXAMPLE = dict(title="Sample", owner="artist", handoff="Review output", memory_gb=1,
-               disk_gb=1, idle_minutes=5, after=None, inputs=[], output="sample.txt",
+               disk_gb=1, idle_minutes=0, after=None, inputs=[], output="sample.txt",
                argv=[sys.executable, "-c", "import pathlib,sys; pathlib.Path(sys.argv[1]).write_text('Ready')", "{output}"])
 FIELDS = set(EXAMPLE) | {"timeout_minutes", "comfy_start"}
 GIB = 1024**3
@@ -55,12 +55,13 @@ def prepare(item):
     if "comfy_start" in item:
         start = Path(item["comfy_start"])
         require(comfy and start.is_absolute() and os.access(start, os.X_OK), "invalid ComfyUI startup script")
-    item.setdefault("idle_minutes", 5)
+    item.setdefault("idle_minutes", 0)
     item.setdefault("timeout_minutes", 180)
     for k in ("memory_gb", "disk_gb", "idle_minutes", "timeout_minutes"):
         x = item.get(k)
         require(type(x) in (float, int) and math.isfinite(x) and (x > 0 or k == "idle_minutes" and x == 0),
                 "invalid " + k)
+    item["idle_minutes"] = 0  # Legacy field required by older clients.
     when = dt.datetime.fromisoformat(item["after"]) if item.get("after") else dt.datetime.now().astimezone()
     require(when.tzinfo, "after needs a UTC offset")
     item["after"] = when.isoformat(timespec="seconds")
@@ -104,9 +105,6 @@ def available(job, reserve=False):
     issue = pressure(job["disk_gb"])
     if issue:
         return issue
-    idle = number(r'"HIDIdleTime"\s*=\s*(\d+)', read("/usr/sbin/ioreg", "-c", "IOHIDSystem", "-d", "1", "-r"))
-    if idle < job["idle_minutes"] * 60e9:
-        return "Waiting for user inactivity"
     for _ in range(2):
         gpu = read("/usr/sbin/ioreg", "-r", "-c", "IOAccelerator", "-d", "1")
         if number(r'"Device Utilization %"\s*=\s*(\d+)', gpu) >= 20:
@@ -220,6 +218,7 @@ def tick(db):
         except BlockingIOError:
             return
         db.execute("UPDATE jobs SET state='interrupted',reason='Inspect partial files before resubmitting' WHERE state='running'")
+        db.execute("UPDATE jobs SET reason='' WHERE state='queued' AND reason='Waiting for user inactivity'")
         cooldown = ROOT / "cooldown"
         if cooldown.exists() and time.time() - cooldown.stat().st_mtime < 600:
             return
@@ -325,6 +324,8 @@ def main():
                     sys.stdout.buffer.write(stream.read())
                 return
             item = json.loads(row["spec"])
+            if row["state"] == "queued":
+                item["idle_minutes"] = 0
             item.update(id=key, state=row["state"], reason=row["reason"], finished=row["finished"],
                         directory=str(directory), artifact=str(directory / item["output"]))
             rows.append(item)
