@@ -3,7 +3,7 @@ import AppKit
 
 private struct RenderJob: Decodable, Identifiable {
     let id, title, owner, state, reason, after, handoff, artifact, directory: String
-    let memory_gb, disk_gb, idle_minutes: Double
+    let memory_gb, disk_gb: Double
     let inputs: [String]
     let finished: String?
 }
@@ -71,7 +71,6 @@ struct RendersView: View {
                                 Text("Earliest start  " + job.after)
                                 if let finished = job.finished { Text("Finished  " + finished) }
                                 Text("Memory \(job.memory_gb, specifier: "%g") GB  ·  Disk \(job.disk_gb, specifier: "%g") GiB")
-                                Text("Idle for \(job.idle_minutes, specifier: "%g") minutes")
                                 ForEach(job.inputs, id: \.self) { path in Text(path).font(.caption) }
                                 if !job.reason.isEmpty { Text(job.reason).foregroundStyle(.orange) }
                                 Divider()

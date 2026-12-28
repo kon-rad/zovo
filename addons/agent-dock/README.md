@@ -296,7 +296,7 @@ job. Example for a local image CLI that prints an absolute output path:
 ```json
 [{
   "title": "Cover draft", "owner": "artist", "handoff": "Review composition",
-  "after": "2027-01-02T01:00:00+08:00", "idle_minutes": 5,
+  "after": "2027-01-02T01:00:00+08:00",
   "memory_gb": 24, "disk_gb": 4, "timeout_minutes": 180,
   "inputs": [], "output": "cover.png",
   "argv": ["qwen-gen", "A cedar tree in snow", "--turbo", "-W", "768", "-H", "768"]
@@ -315,15 +315,18 @@ with a login agent environment. Use only trusted foreground commands.
 Never put credentials in arguments or logs. This is local code execution as
 the logged-in user. Do not accept unreviewed manifests from remote sources.
 
-Omit after for the next available slot. Set idle_minutes to zero to permit
-work during interactive use. Jobs run one at a time, earliest eligible first.
+Omit after for the next available slot. Keyboard and pointer activity do not
+delay renders. The legacy idle_minutes field is accepted and ignored. Jobs run one at a time, earliest eligible first.
 The worker samples GPU load twice below 20%, requires normal memory pressure,
 checks a compressed memory ceiling and keeps 20 GiB beyond the disk estimate.
 It uses m1-mem when installed. When compressed memory blocks admission and the local
 ComfyUI queue has no running or pending prompts, the worker asks it to unload
 models and free caches once. It waits up to 30 seconds for memory to settle and
 rechecks admission. A continuing memory refusal delays work ten minutes.
-Pressure, low disk and timeouts can stop the running command. External jobs
+During execution on hosts with at least 64 GiB, a compression spike between
+24 and 28 GiB gets up to nine seconds to settle while OS pressure stays normal.
+Admission limits still apply to every new job. Pressure, low disk and timeouts
+can stop the running command. External jobs
 are not controlled. No automatic retries after a crash. Inspect partial
 files before resubmitting. Cancellation is for queued jobs only.
 
