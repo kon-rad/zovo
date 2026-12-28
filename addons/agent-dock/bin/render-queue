@@ -132,9 +132,34 @@ def comfy_idle():
     try:
         with urllib.request.urlopen("http://127.0.0.1:8188/queue", timeout=3) as response:
             data = json.load(response)
-        return not data["queue_running"] and not data["queue_pending"]
+        return data["queue_running"] == [] and data["queue_pending"] == []
     except OSError:
         return None
+
+
+def check_with_recovery(job):
+    """Only reclaim idle caches during admission, while holding the slot lock."""
+    reason = available(job)
+    if reason != "High compressed memory":
+        return reason
+    try:
+        if comfy_idle() is not True:
+            return reason
+        request = urllib.request.Request(
+            "http://127.0.0.1:8188/free",
+            data=json.dumps({"unload_models": True, "free_memory": True}).encode(),
+            headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(request, timeout=3):
+            pass
+    except (OSError, ValueError, KeyError, TypeError):
+        return reason
+
+    # ComfyUI acknowledges the request before its worker releases memory.
+    for _ in range(15):
+        time.sleep(2)
+        if pressure(job["disk_gb"]) not in ("High compressed memory", "Memory pressure warning"):
+            break
+    return available(job)
 
 
 def stop(proc):
@@ -204,7 +229,7 @@ def tick(db):
             key = row["id"]
             job = json.loads(row["spec"])
             try:
-                reason = available(job)
+                reason = check_with_recovery(job)
                 backend = comfy_idle() if not reason else True
                 if backend is False:
                     reason = "ComfyUI busy"

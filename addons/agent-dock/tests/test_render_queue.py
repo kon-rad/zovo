@@ -59,3 +59,40 @@ def test_worker_handoff(tmp_path, monkeypatch):
     db.commit()
     call("tick")
     assert db.execute("SELECT count(*) FROM jobs WHERE state='interrupted'").fetchone() == (1,)
+
+
+def test_idle_unload(monkeypatch):
+    import runpy
+    from unittest.mock import MagicMock
+
+    check = runpy.run_path(str(CLI))["check_with_recovery"]
+    module = check.__globals__
+    post = MagicMock()
+    monkeypatch.setattr(module["urllib"].request, "urlopen", post)
+    monkeypatch.setattr(module["time"], "sleep", lambda _: None)
+    high = "High compressed memory"
+    job = {"disk_gb": 4}
+    available = MagicMock(return_value=high)
+    monkeypatch.setitem(module, "available", available)
+    for idle in (False, None):
+        monkeypatch.setitem(module, "comfy_idle", lambda: idle)
+        assert check(job) == high
+    monkeypatch.setitem(module, "comfy_idle", lambda: True)
+    available.return_value = "GPU busy"
+    assert check(job) == "GPU busy"
+    post.assert_not_called()
+    available.side_effect = [high, "Waiting for user inactivity"]
+    monkeypatch.setitem(module, "pressure", MagicMock(side_effect=[high, None]))
+    assert check(job) == "Waiting for user inactivity"
+    post.assert_called_once()
+    request = post.call_args.args[0]
+    assert request.full_url == "http://127.0.0.1:8188/free"
+    assert json.loads(request.data) == {"free_memory": True, "unload_models": True}
+    available.side_effect = None
+    available.return_value = high
+    post.side_effect = TimeoutError()
+    assert check(job) == high
+    post.side_effect = None
+    monkeypatch.setitem(module, "pressure", lambda *_: high)
+    assert check(job) == high
+    assert post.call_count == 3
