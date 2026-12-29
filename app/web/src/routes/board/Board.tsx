@@ -1,6 +1,6 @@
 import { TrackerReference, useTrackerEnabled } from '../../components/TrackerReference.js';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ChatInput } from '../../components/ChatInput.js';
 import EventFeed from '../../components/EventFeed.js';
@@ -132,6 +132,10 @@ export default function Board() {
   const board = params.get('board') ?? undefined;
   // `?project=<area>` is the link shape from before the PARA rename; old bookmarks keep working.
   const area = params.get('area') ?? params.get('project') ?? undefined;
+  const project = params.has('area') ? params.get('project') ?? undefined : undefined;
+  const host = params.get('host') ?? undefined;
+  const mode = params.get('activity');
+  const activity = mode === 'all' || mode === 'stale' ? mode : 'recent';
   const assignee = params.get('assignee') ?? undefined;
   const kind = params.get('kind') ?? undefined;
   const q = params.get('q') ?? '';
@@ -139,6 +143,7 @@ export default function Board() {
   const sort = params.get('sort') ?? 'newest';
   const set = (k: string, v: string): void => {
     const next = new URLSearchParams(params);
+    if (k === 'area') next.delete('project');
     if (v) next.set(k, v);
     else next.delete(k);
     setParams(next, { replace: true });
@@ -147,22 +152,31 @@ export default function Board() {
   const live = useBoardLive(board);
   const boards = useQuery({ queryKey: ['board', 'boards'], queryFn: boardApi.boards, staleTime: 60_000 });
   const chart = useQuery({ queryKey: ['org', 'chart'], queryFn: api.orgChart, staleTime: 60_000, retry: false });
-  const cards = useQuery({
-    queryKey: ['board', 'cards', { board, area, assignee, kind, q, ids }],
-    queryFn: () => boardApi.cards({ board, area, assignee, kind, q: q.trim() || undefined, id: ids }),
-    refetchInterval: live ? false : 15_000,
+  const cards = useInfiniteQuery({
+    queryKey: ['board', 'cards', { board, area, project, host, activity, assignee, kind, q, ids }],
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => boardApi.cards({
+      board, area, project, host, activity, assignee, kind, q: q.trim() || undefined, id: ids, offset: pageParam,
+    }),
+    getNextPageParam: (page, pages) => page.cards.length === 500 ? pages.length * 500 : undefined,
+    // Age changes even without an event.
+    refetchInterval: live ? 60_000 : 15_000,
   });
-  const list = cards.data?.cards ?? [];
+  const list = useMemo(() => [...new Map(cards.data?.pages.flatMap(p => p.cards.map(c => [c.id, c] as const))).values()], [cards.data]);
+  const filters = cards.data?.pages[0]?.filters ?? [];
+  const choices = (values: (string | null | undefined)[]) =>
+    [...new Set(values.filter((v): v is string => !!v))].sort().map(value => ({ value, label: value }));
+  const projects = choices(filters.filter(f => f.area && f.project && (!area || area === f.area))
+    .map(f => `${f.area}/${f.project}`));
+  const selectedProject = area && project ? `${area}/${project}` : undefined;
   const notes = useCardNotesFor(list.map((c) => ({ id: c.id, text: [c.title, c.body, c.result].filter(Boolean).join('\n\n') })));
   const trackerEnabled = useTrackerEnabled();
   const tracker = useTrackerAreas();
   // The tracker's live areas, plus any slug a loaded card still carries (a parked area's card stays filterable).
-  const areas = useMemo(
-    () => [...new Set([...tracker.map((p) => p.slug), ...list.map((c) => c.area_slug).filter((p): p is string => !!p)])].sort(),
-    [tracker, list],
-  );
+  const areas = choices([area, ...tracker.map(p => p.slug), ...filters.map(f => f.area), ...list.map(c => c.area_slug)]);
   const projectHref = (slug: string): string => `/board?${new URLSearchParams({ area: slug }).toString()}`;
-  const assignees = useMemo(() => [...new Set(list.map((c) => c.assignee ?? 'none'))].sort(), [list]);
+  const assignees = choices([assignee, ...filters.map(f => f.agent ?? 'none'), ...list.map(c => c.assignee ?? 'none')]);
+  const hosts = choices([host, ...filters.map(f => f.host), ...list.map(c => c.contract?.runOn)]);
 
   if (cards.isError) return <p role="alert" className="p-4 text-sm text-[var(--warn)]">⚠ {cards.error.message}</p>;
 
@@ -186,14 +200,33 @@ export default function Board() {
               {cards.isPending ? 'Loading cards…' : `${list.length} cards · ${live ? 'live' : 'refreshes every 15 s'}`}
             </p>
           </div>
+          {cards.hasNextPage && <button type="button" className="workspace-control" disabled={cards.isFetchingNextPage}
+            onClick={() => void cards.fetchNextPage()}>{cards.isFetchingNextPage ? 'Loading…' : 'Load more tickets'}</button>}
           <button type="button" aria-expanded={showNew} onClick={() => setShowNew((v) => !v)} className="workspace-control workspace-primary">
             {showNew ? 'Close' : 'New card'}
           </button>
         </div>
         <div className="flex flex-wrap items-center gap-[calc(var(--space)/2)] border-b border-[var(--rule)] p-[var(--space)] text-sm">
+          <select value={activity} onChange={e => set('activity', e.target.value === 'recent' ? '' : e.target.value)}
+            aria-label="Ticket activity" title="Based on the last ticket update" className="workspace-field text-xs">
+            <option value="recent">Updated in last 7 days</option>
+            <option value="stale">Stale only</option>
+            <option value="all">All time</option>
+          </select>
           {select('All boards', board, (boards.data?.boards ?? []).map((b) => ({ value: b.slug, label: `${b.name} (${b.open})` })), (v) => set('board', v))}
-          {(trackerEnabled || area || areas.length > 0) && select('Any area', area, areas.map((p) => ({ value: p, label: p })), (v) => set('area', v))}
-          {select('Anyone', assignee, assignees.map((a) => ({ value: a, label: a })), (v) => set('assignee', v))}
+          {(trackerEnabled || area || areas.length > 0) && select('Any area', area, areas, (v) => set('area', v))}
+          {select('Any project', selectedProject, projects, value => {
+            const next = new URLSearchParams(params);
+            const [parent, child] = value.split('/');
+            if (parent && child) {
+              next.set('area', parent);
+              next.set('project', child);
+            } else next.delete('project');
+            setParams(next, { replace: true });
+          })}
+          {select('Any agent', assignee, assignees, v => set('assignee', v))}
+          {select('Any environment', host, hosts, v => set('host', v))}
+          {params.size > 0 && <button type="button" className="workspace-control" onClick={() => setParams({}, { replace: true })}>Reset filters</button>}
           {select('Any kind', kind, KINDS.map((k) => ({ value: k, label: k })), (v) => set('kind', v))}
           <select value={sort} onChange={(e) => set('sort', e.target.value === 'newest' ? '' : e.target.value)} aria-label="Sort by" className="workspace-field text-xs">
             {SORTS.map((o) => <option key={o.key} value={o.key}>Sort: {o.label}</option>)}
@@ -230,7 +263,6 @@ export default function Board() {
                 <h2 className="mb-[calc(var(--space)/2)] flex flex-wrap items-baseline gap-x-1 text-[1.2rem] font-semibold">
                   <span className="board-status" data-status={col.key}>{col.label}</span>
                   <span className="text-xs font-normal tabular-nums text-[var(--ink-dim)]">{rows.length}</span>
-                  {col.key === 'done' && <span className="text-xs font-normal text-[var(--ink-dim)]">· last 7 days</span>}
                 </h2>
                 <ul className="min-h-0 flex-1 space-y-[calc(var(--space)/2)] overflow-y-auto p-0.5">
                   {rows.map((c) => (
@@ -250,8 +282,10 @@ export default function Board() {
                           <AgentChip name={c.assignee} chart={chart.data} />
                           {c.kind !== 'work' && <span className="rounded bg-[var(--paper-sunk)] px-1">{c.kind}{c.rounds ? ` r${c.rounds}` : ''}</span>}
                           <span className="board-status" data-status={c.status}>{c.status}</span>
+                          {Date.now() - Date.parse(c.updated_at) >= 7 * 86400000 &&
+                            <span className="rounded border border-current px-1 text-[var(--warn)]" title={`Last updated ${new Date(c.updated_at).toLocaleString()}`}>Stale</span>}
                           {c.block_kind && <span title={c.block_reason ?? ''}>⛔ {c.block_kind}</span>}
-                          <span className="ml-auto tabular-nums">{age(c.completed_at ?? c.started_at ?? c.created_at)}</span>
+                          <span className="ml-auto tabular-nums">{age(c.updated_at)}</span>
                         </div>
                       </button>
                       {/* Outside the button so the id selects like text and the chip is a real link. */}

@@ -64,6 +64,8 @@ export type BoardToken = z.infer<typeof BoardTokenSchema>;
 
 export const BoardCardFilterSchema = z.object({
   board: z.string().optional(), status: z.string().optional(), assignee: z.string().optional(), area: z.string().optional(), project: z.string().optional(),
+  activity: z.enum(['recent', 'stale', 'all']).optional(),
+  host: z.string().optional(), offset: z.number().int().nonnegative().optional(),
   kind: z.string().optional(), q: z.string().optional(), id: z.string().optional(), done_days: z.number().int().optional(),
 });
 export type BoardCardFilter = z.infer<typeof BoardCardFilterSchema>;
@@ -88,7 +90,13 @@ export type BoardFlagsRequest = z.infer<typeof BoardFlagsRequestSchema>;
 
 export const BoardBoardsResponseSchema = z.object({ boards: z.array(BoardInfoSchema) });
 export type BoardBoardsResponse = z.infer<typeof BoardBoardsResponseSchema>;
-export const BoardCardsResponseSchema = z.object({ cards: z.array(BoardCardSchema) });
+export const BoardCardsResponseSchema = z.object({
+  cards: z.array(BoardCardSchema),
+  filters: z.array(z.object({
+    area: z.string().nullable(), project: z.string().nullable(),
+    agent: z.string().nullable(), host: z.string().nullable(),
+  })).optional(),
+});
 export type BoardCardsResponse = z.infer<typeof BoardCardsResponseSchema>;
 export const BoardCardResponseSchema = z.object({ card: BoardCardSchema });
 export type BoardCardResponse = z.infer<typeof BoardCardResponseSchema>;
