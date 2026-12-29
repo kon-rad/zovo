@@ -189,7 +189,20 @@ export async function listBoards(viewer: string | null = null): Promise<(Board &
   return rows;
 }
 
+// Filter choices must survive empty results and include tickets outside the current page.
+export async function boardFilters(board: string | undefined, viewer: string | null) {
+  const vis = await visibleBoards(viewer);
+  return (await query<{ area: string | null; project: string | null; agent: string | null; host: string | null }>(
+    `SELECT DISTINCT area_slug AS area, project_slug AS project, assignee AS agent, contract->>'runOn' AS host
+       FROM cards WHERE ($1::text[] IS NULL OR board_slug = ANY ($1)) AND ($2::text IS NULL OR board_slug = $2)`,
+    [vis, board ?? null],
+  )).rows;
+}
+
 export interface CardFilter {
+  activity?: 'recent' | 'stale' | 'all';
+  host?: string;
+  offset?: number;
   board?: string;
   status?: string;
   assignee?: string;
@@ -242,10 +255,24 @@ export async function listCards(f: CardFilter = {}, viewer: string | null = null
     where.push(`(tsv @@ plainto_tsquery('simple', $${n - 2}) OR id LIKE $${n - 1})`);
     exact = `(id = $${n}) DESC, `;
   } else if (f.q) add(`tsv @@ plainto_tsquery('simple', ?)`, f.q);
-  const doneDays = f.doneDays ?? 7;
+  if (f.host) add("contract->>'runOn' = ?", f.host);
+  if (f.activity && f.activity !== 'all' && !f.ids?.length && !tp) {
+    where.push(`updated_at ${f.activity === 'recent' ? '>' : '<='} now() - interval '168 hours'`);
+  }
+  const doneDays = f.activity ? 0 : f.doneDays ?? 7;
   // With an id asked for by number, done cards of any age still show: a deep link to an old card should find it.
   if (doneDays > 0 && !f.ids?.length && !tp) add(`(status NOT IN ('done','archived') OR coalesce(completed_at, updated_at) > now() - make_interval(days => ?))`, doneDays);
   params.push(Math.min(Math.max(f.limit ?? 500, 1), 2000));
+  // Interleave statuses on the web board so backlogs cannot crowd Done off the first page.
+  if (f.activity) {
+    params.push(f.offset ?? 0);
+    return (await query<Card>(
+      `SELECT ${CARD_COLS} FROM cards WHERE ${where.join(' AND ')}
+        ORDER BY ${exact}row_number() OVER (PARTITION BY status ORDER BY updated_at DESC, id), status, id
+        LIMIT $${params.length - 1} OFFSET $${params.length}`,
+      params,
+    )).rows;
+  }
   const { rows } = await query<Card>(
     `SELECT ${CARD_COLS} FROM cards WHERE ${where.join(' AND ')}
       ORDER BY ${exact}CASE status WHEN 'running' THEN 0 WHEN 'ready' THEN 1 WHEN 'review' THEN 2 WHEN 'blocked' THEN 3 WHEN 'todo' THEN 4 WHEN 'scheduled' THEN 5 WHEN 'triage' THEN 6 ELSE 7 END,

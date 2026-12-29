@@ -1,5 +1,20 @@
 # Using the kanban board
 
+## Finding tickets
+
+The web board opens on tickets updated in the last seven days across all columns.
+After 168 hours without an update, a ticket shows a **Stale** badge in **Stale only**
+and **All time**. Updating the ticket brings it back into the recent view. Age
+does not change assignment, status or worker eligibility. Ticket numbers and direct
+links still find older tickets.
+
+Combine area, project, agent, environment (the assigned machine), kind and text
+filters. Use **Reset filters** to return to the default view. Share the filtered
+URL or choose **Load more tickets** to see earlier results. Each page mixes statuses
+so a large backlog leaves room for completed tickets. CLI listings keep their
+existing defaults.
+
+
 Status: **works** - the Postgres-backed board ships in the engine: the `/board` page, `cli-board` and `zovo org task` share one function-per-rule write path, with nine statuses, lanes and revocable tokens.
 
 The board is where work lives: a card is a commitment, a message is a conversation. It holds the cards you and your agents put on it, who each one belongs to, what state it is in, and what happened to it. This page is the practical guide: what the board is, the three ways in, every command, tokens, how an agent is told to use it, and the traps that have already cost us a day.
