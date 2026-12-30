@@ -49,9 +49,19 @@ For a keyless, database-free subset, run `cd app && npm run build:shared && npx 
 
 The coordinator can run [the read-only audit](audits/observatory.sql) against production under the same effective role as the app, and separately under restricted reader roles. Keep outputs private. Report role, exact revision, time, counts, join multiplicities, missing fields and query plans as separate evidence. No historical fixed count is an acceptance target. The browser workspace has a separate synthetic scenario and unmeasured rendering budgets, described below.
 
-## Browser workspace (Observatory 2)
+## Browser workspaces (Observatory 2)
 
-With the addon enabled, open **Work > Observatory** at `/observatory`, or **Show activity** in a Usage session. The route and navigation remain absent when the module is off. The workspace uses pinned `three@0.186.1` and `3d-force-graph@1.80.1`, with zero warmup/cooldown physics ticks and deterministic machine/execution positions. Concurrent runs have independent markers. Session and attached edges disappear exactly at the recorded end; idle gaps have no execution marker. Current process liveness remains unsupported by slice 1. “Live history refresh” fetches a fresh recorded window every 15 seconds while the tab is visible, without extending open intervals or suggesting a process is running.
+With the addon enabled, open **Work > Company City** at `/observatory`, or **Show activity** in a Usage session to open Brain Map replay. Company City is the default `/observatory` page. The earlier force-graph workspace remains the replay overlay inside Brain Map at `/map?activity=1`; its implementation and controls are described below. The route and navigation remain absent when the module is off.
+
+### Company City scene
+
+Company City uses Three.js with deterministic positions for host machines, agent personas, recorded sessions, Kanban cards, event markers and observed folder/file paths. The current Kanban layer comes from the authenticated `/api/board/cards` endpoint and is labelled current context; moving the replay cursor does not turn it into historical state. Up to 120 ticket meshes are shown, with omitted counts and a direct link to the Kanban board. Recorded file-operation paths create only the folder segments evidenced by those paths. This does not claim to show the full filesystem, confirm changed bytes or infer a file author.
+
+The accessible HTML activity strip, asset index, timeline and inspector remain usable if WebGL is unavailable. The 3D renderer does not run an idle animation loop and preserves the camera across replay cursor changes. Transcript bodies and shell command text stay out of the overview. Source detail remains lazy and rechecks authorization. The independently adjustable asset rules and current visual mapping are in [the Company City visual system](company-city-style-guide.md). Company City adds no collectors, tables, credentials or model calls.
+
+### Brain Map replay workspace
+
+The workspace uses pinned `three@0.186.1` and `3d-force-graph@1.80.1`, with zero warmup/cooldown physics ticks and deterministic machine/execution positions. Concurrent runs have independent markers. Session and attached edges disappear exactly at the recorded end; idle gaps have no execution marker. Current process liveness remains unsupported by slice 1. “Live history refresh” fetches a fresh recorded window every 15 seconds while the tab is visible, without extending open intervals or suggesting a process is running.
 
 Usage links derive their range and cursor from recorded session start/end and loaded step timestamps. Sessions lasting up to 24 hours include their full known span, including the final instant. Longer sessions open the latest recorded day; use the range form to inspect earlier days. Missing start times use an available recorded end/step, and sessions with no time anchor show an explicit unknown-time label instead of a link. No wall-clock fallback invents evidence.
 
@@ -67,7 +77,7 @@ Source detail is fetched only after **Verify source detail**, rechecking the exp
 
 ### Synthetic demo and coordinator browser scenario
 
-Click **Synthetic demo**, or open:
+Click **Play demo** in Company City, or open:
 
 ```text
 /observatory?demo=1&from=1767225600000&to=1767225620000&cursor=1767225602000&event=call
@@ -83,13 +93,13 @@ npm run e2e:install -w web
 npm run e2e:observatory -w web
 ```
 
-The Playwright scenario uses Vite and synthetic API responses, no database or production credentials. It requires a visible WebGL canvas, checks cursor restoration after reload, exact execution counts, idle gap, keyboard slider control, call/result cutoff and verified source-part URL. It saves a screenshot to ignored test output. A listed test is not a rendered pass. Separately check browser back/forward, origin filters/shapes, mobile HTML layout, denied detail, reduced-motion preference (use HTML mode), WebGL loss and idle rendering in browser developer tools. Run the dedicated test-database suite and read-only production audit separately; mocked endpoints do not establish RLS or live coverage.
+The Playwright scenarios use Vite and synthetic API responses, no database or production credentials. The Company City scenario checks the 3D canvas, observed folders and files, current Kanban landmarks, cursor-driven activity, source inspection and responsive layout. A separate scenario checks WebGL loss and remount; a Brain Map scenario checks the pinned note overlay and shared replay navigation. They save screenshots to ignored test output. Mocked endpoints do not establish RLS or live coverage. Run the dedicated test-database suite and read-only production audit separately.
 
-Coordinator validation after the correction rendered both browser scenarios on native Chrome using Apple M1 Max Metal. The 500-node/1,500-edge harness measured p95 scene-update latency 33.8 ms and 60.0 requestAnimationFrame fps, meeting the measured baseline targets. Software SwiftShader results were slower and must not be substituted for native GPU evidence. The 32 MiB accounting cap remains serialized cache accounting, not a measured heap bound. Record device, browser/GPU, exact revision, event/node/edge counts, response bytes, browser memory, seek samples, frame-rate samples and idle frame activity. The display limits and cleanup tests do not prove frame rate, memory use or seek latency.
+The earlier 500-node/1,500-edge measurement belongs to the force-graph workspace and is not a Company City performance result. The 32 MiB accounting cap remains serialized cache accounting, not a measured heap bound. Record device, browser/GPU, exact revision, event/node/edge counts, response bytes, browser memory, seek samples, frame-rate samples and idle frame activity before making performance claims about either view.
 
-The coordinator scenario now includes a separate renderer stress harness at `e2e/observatory-benchmark.html`, served only by Vite during development. It uses exactly 500 synthetic nodes and 1,500 edges, ten warmup updates, 40 position-changing seeks and 120 interaction-awake animation-frame intervals. Playwright attaches `synthetic-performance.json` with raw samples, browser/renderer, viewport, p95 seek latency and requestAnimationFrame rate. Assertions enforce p95 below 100 ms and at least 30 fps. Seek samples include synchronous React scene updates plus two animation frames; frame samples measure animation scheduling, not GPU completion. This isolates renderer stress and does not establish production workloads, browser heap usage or full-page replay latency. Run the full scenario on the correction commit and record its SHA, device/GPU and output. Earlier revision evidence cannot satisfy this revision's acceptance gate.
+The source file `e2e/observatory-benchmark.html` remains a manual renderer fixture for the earlier force-graph view; it is no longer part of the Company City acceptance run. It does not establish Company City workloads, browser heap usage or full-page replay latency.
 
-For a native Chrome baseline, set the test-only `OBSERVATORY_CHROME` variable to the installed browser executable before running the existing e2e command. It defaults to Playwright's browser when absent. On macOS the native override requests ANGLE Metal and enables GPU rendering; the measurement records the actual WebGL renderer, so flags alone are not evidence of hardware use. Functional tests can run on software rendering, but the full benchmark's targets are checked against the agreed hardware baseline.
+For native GPU measurements, set the test-only `OBSERVATORY_CHROME` variable to the installed browser executable before running the e2e command. It defaults to Playwright's browser when absent. On macOS the native override requests ANGLE Metal and enables GPU rendering; a hardware result must record the renderer reported by WebGL. Functional tests can run on software rendering.
 
 The first nonempty workspace automatically frames its recorded scene even if the page initially opened on an empty cursor. Scrubbing then preserves the camera; Fit active workspace explicitly reframes later activity. Human-attributed input events have their own short amber pulse even when no execution interval exists. Such a pulse is not an active agent or proof that an agent started.
 

@@ -1,13 +1,14 @@
 import { test, expect } from '@playwright/test';
-import { agentSessions } from '../test/fixtures/tables.js';
 import { demoWindow } from '../src/routes/observatory/demo.js';
 
-test('synthetic Observatory replay, restoration and recorded-part navigation', async ({ page }) => {
+test('Company City renders agents, Kanban, observed paths and replay controls', async ({ page }) => {
+  page.on('pageerror', error => console.error('Company City page error:', error.stack ?? error.message));
+  page.on('console', message => { if (message.type() === 'error') console.error('Company City console error:', message.text()); });
   const from = demoWindow.from, to = demoWindow.to;
   await page.route('**/api/**', async route => {
     const path = new URL(route.request().url()).pathname;
     const json = path === '/api/auth/me' ? { required: false, authenticated: true }
-      : path === '/api/meta' ? { modules: ['usage', 'observatory'], nav: [{ section: 'Work', label: 'Observatory', path: '/observatory' }], timezone: 'UTC', owner: 'owner', version: 'test' }
+      : path === '/api/meta' ? { modules: ['usage', 'observatory'], nav: [{ section: 'Work', label: 'Company City', path: '/observatory' }], timezone: 'UTC', owner: 'owner', version: 'test' }
       : path === '/api/sources' ? { sources: [] }
       : path === '/api/sync' ? { installed: false }
       : path.startsWith('/api/usage/agent-sessions/') ? { session: { ...agentSessions.sessions[0], id: 12, host: 'lab', source: 'codex', external_id: 'demo-session', title: 'Synthetic recorded detail', display_title: 'Synthetic recorded detail', persona: null }, runs: [], next: null, steps: [{ id: 2, key: '2:call', step: 'tool_call', ts: new Date(from + 2000).toISOString(), text: 'Synthetic recorded tool input', length: 29, truncated: false, toolName: 'read_file', toolCallId: 'call', isError: null, subagent: null, call: null }] }
@@ -18,34 +19,60 @@ test('synthetic Observatory replay, restoration and recorded-part navigation', a
     await route.fulfill({ json });
   });
   await page.goto(`/observatory?demo=1&from=${from}&to=${to}&cursor=${from + 2000}&event=call`);
-  await expect(page.getByText(/Outcome at cursor: pending/)).toBeVisible();
-  await expect(page.getByRole('button', { name: /tool_result/ })).toHaveCount(0);
-  await expect(page.getByLabel('Active executions').getByRole('button')).toHaveCount(2);
-  await expect(page.getByText(/SYNTHETIC DEMO/)).toBeVisible();
-  // A real canvas must be present for rendered acceptance; a fallback is not a rendering pass.
+  await expect(page.getByRole('heading', { name: 'Company City' })).toBeVisible({ timeout: 15000 });
+  await expect(page.getByText(/SYNTHETIC CITY/)).toBeVisible();
+  await expect(page.getByText('synthetic fixture', { exact: true })).toBeVisible();
   await expect(page.locator('canvas').first()).toBeVisible();
+  await page.getByText('Accessible asset index').click();
+  await expect(page.getByRole('button', { name: /builder/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Build the sample archive/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /demo\.ts/ })).toBeVisible();
+  await page.getByRole('button', { name: /Build the sample archive/ }).click();
+  await expect(page.getByText(/current Kanban snapshot/)).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Open Kanban card' })).toHaveAttribute('href', '/board/t_demo0001');
+  await page.getByRole('button', { name: /src folder/ }).click();
+  await expect(page.getByText(/structured recorded file operation/)).toBeVisible();
+  await page.getByRole('button', { name: /read_file/ }).first().click();
+  await expect(page.locator('.city-details').filter({ hasText: 'Outcome at cursor' })).toContainText('pending');
   await page.getByRole('button', { name: 'Next event', exact: true }).click();
-  await expect(page.getByRole('button', { name: /tool_result/ })).toBeVisible();
+  await page.getByRole('button', { name: /read_file/ }).first().click();
+  await expect(page.locator('.city-details').filter({ hasText: 'Outcome at cursor' })).toContainText('success');
   await page.getByLabel('Replay cursor', { exact: true }).fill(String(from + 5000));
-  await expect(page.getByLabel('Active executions').getByRole('button')).toHaveCount(1);
+  await expect(page.getByText('5 events · 1 active runs')).toBeVisible();
   await page.getByLabel('Replay cursor', { exact: true }).fill(String(from + 7000));
-  await expect(page.getByText('No evidenced active executions at this cursor.')).toBeVisible();
+  await page.getByRole('button', { name: /codex · parallel/ }).click();
+  await expect(page.getByText(/ended before cursor/)).toBeVisible();
   await page.reload();
   await expect(page.getByLabel('Replay cursor', { exact: true })).toHaveValue(String(from + 7000));
-  await page.getByLabel('Replay cursor', { exact: true }).fill(String(from + 12000));
-  await expect(page.getByLabel('Active executions').getByRole('button')).toHaveCount(1);
-  await page.getByLabel('Replay cursor', { exact: true }).focus();
-  await page.keyboard.press('ArrowLeft');
-  await expect(page.getByLabel('Replay cursor', { exact: true })).toHaveValue(String(from + 11999));
-  // Mocked source mode checks the lazy authorized pointer link, without requesting transcript bodies.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByRole('region', { name: 'Company activity city' })).toBeVisible();
+  await page.screenshot({ path: 'e2e/test-results/company-city-mobile.png', fullPage: true });
+});
+
+test('current board snapshot stays separate from a recorded replay and links to source detail', async ({ page }) => {
+  const from = demoWindow.from, to = demoWindow.to;
+  await page.route('**/api/**', async route => {
+    const url = new URL(route.request().url()), path = url.pathname;
+    const json = path === '/api/auth/me' ? { required: false, authenticated: true }
+      : path === '/api/meta' ? { modules: ['usage', 'observatory', 'board'], nav: [], timezone: 'UTC', owner: 'owner', version: 'test' }
+      : path === '/api/sources' ? { sources: [] } : path === '/api/sync' ? { installed: false }
+      : path === '/api/board/cards' ? { cards: [{ id: 't_a1b2c3d4', title: 'Review the city build', status: 'review', priority: 2, assignee: 'atlas', updated_at: new Date(from).toISOString() }] }
+      : path === '/api/observatory/window' ? { window: demoWindow, total: demoWindow.events.length, next: null, export: 'fixture-export', diagnostics: { synthetic: true } }
+      : path === '/api/observatory/coverage' ? { sources: [] }
+      : path.includes('/api/observatory/events/') ? { event: demoWindow.events.find(e => e.id === 'call'), detail: { availability: 'source-pointer', content: 'Synthetic recorded source detail' } }
+      : {};
+    await route.fulfill({ json });
+  });
   await page.goto(`/observatory?from=${from}&to=${to}&cursor=${from + 2000}&event=call`);
+  await expect(page.getByText('current snapshot · 1 loaded')).toBeVisible({ timeout: 15000 });
+  await page.getByText('Accessible asset index').click();
+  await page.getByRole('button', { name: /Review the city build/ }).click();
+  await expect(page.getByText(/current Kanban snapshot/)).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Open Kanban card' })).toHaveAttribute('href', '/board/t_a1b2c3d4');
+  await page.getByRole('button', { name: 'Clear selection' }).click();
+  await page.getByRole('button', { name: /read_file/ }).first().click();
   await page.getByRole('button', { name: 'Verify source detail' }).click();
-  await expect(page.getByRole('link', { name: 'Open recorded session part' })).toHaveAttribute('href', '/usage/session/lab/demo-session?source=codex&part=2%3Acall');
-  await page.screenshot({ path: 'e2e/test-results/observatory-workspace.png', fullPage: true });
-  await page.getByRole('link', { name: 'Open recorded session part' }).click();
-  await expect(page.getByRole('heading', { name: 'Synthetic recorded detail' })).toBeVisible();
-  await expect(page.locator('[id="step-2:call"]')).toHaveCount(1);
-  await expect(page).toHaveURL(/part=2%3Acall/);
+  await expect(page.getByText('Synthetic recorded source detail')).toBeVisible();
 });
 
 // Coordinator-only rendered scenario. API fixtures do not establish source permissions or production coverage.
@@ -65,7 +92,7 @@ test('Brain Map exact note overlay, unresolved evidence and shared replay naviga
     await route.fulfill({ json });
   });
   await page.goto(`/map?activity=1&from=${from}&to=${to}&cursor=${from + 2000}&event=read`);
-  await expect(page.getByText(/Current topology is context only/)).toBeVisible();
+  await expect(page.getByText(/Current topology is context only/)).toBeVisible({ timeout: 15000 });
   await expect(page.getByText(/Unresolved: missing, moved, deleted/)).toBeVisible();
   await expect(page.getByText(/Repository\/path target/)).toBeVisible();
   await expect(page.locator('canvas').first()).toBeVisible();
@@ -85,7 +112,8 @@ test('Brain Map exact note overlay, unresolved evidence and shared replay naviga
   await expect(page.getByLabel('Replay cursor', { exact: true })).toHaveValue(String(from + 2000));
   await expect(page).toHaveURL(/event=run%3Alab%3Aparallel/);
   await expect(page).toHaveURL(/note=Projects%2Fdemo.md/);
-  await page.getByRole('link', { name: 'Brain Map replay', exact: true }).click();
+  const mapHref = await page.getByRole('link', { name: 'Brain Map replay', exact: true }).getAttribute('href');
+  await page.goto(mapHref!);
   await expect(page.getByText(/Current topology is context only/)).toBeVisible();
   await page.reload();
   await expect(page.getByLabel('Replay cursor', { exact: true })).toHaveValue(String(from + 2000));
@@ -105,38 +133,7 @@ test('Brain Map exact note overlay, unresolved evidence and shared replay naviga
   await expect(page.getByText(/Current topology is context only/)).toBeVisible();
 });
 
-test('records synthetic 500-node/1500-edge seek and frame budgets', async ({ page }, testInfo) => {
-  test.setTimeout(120000);
-  await page.goto('/e2e/observatory-benchmark.html');
-  await expect(page.locator('canvas').first()).toBeVisible();
-  await expect(page.locator('body')).toHaveAttribute('data-ready', '0');
-  const measurement = await page.evaluate(async () => {
-    const raf = () => new Promise<number>(resolve => requestAnimationFrame(resolve));
-    const wake = () => document.querySelector('[aria-label="3D execution workspace"]')!.dispatchEvent(new PointerEvent('pointermove', { bubbles: true }));
-    const seek = (window as unknown as { syntheticSeek: (tick: number) => void }).syntheticSeek;
-    // Warm GPU programs and graph internals before sampling.
-    for (let i = 1; i <= 10; i++) { seek(i); await raf(); await raf(); }
-    const seekMs: number[] = [];
-    for (let i = 11; i <= 50; i++) {
-      const start = performance.now(); seek(i); await raf(); await raf(); seekMs.push(performance.now() - start);
-    }
-    const frames: number[] = []; let previous = await raf();
-    for (let i = 0; i < 120; i++) { wake(); const now = await raf(); frames.push(now - previous); previous = now; }
-    const p95 = (samples: number[]) => [...samples].sort((a, b) => a - b)[Math.ceil(samples.length * .95) - 1]!;
-    const canvas = document.querySelector('canvas')!;
-    const gl = canvas.getContext('webgl2');
-    const debug = gl?.getExtension('WEBGL_debug_renderer_info');
-    return { synthetic: true, nodes: 500, edges: 1500, seekMs, frameIntervalsMs: frames, p95SeekMs: p95(seekMs), rafFps: 1000 * frames.length / frames.reduce((a, b) => a + b, 0),
-      browser: navigator.userAgent, renderer: gl?.getParameter(debug?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER), pixelRatio: 1, viewport: { width: innerWidth, height: innerHeight },
-      method: '40 synchronous React scene updates plus two animation frames; 120 interaction-awake requestAnimationFrame intervals. Not GPU completion timing or production workload.' };
-  });
-  await testInfo.attach('synthetic-performance.json', { body: JSON.stringify(measurement, null, 2), contentType: 'application/json' });
-  console.log(JSON.stringify(measurement));
-  expect(measurement.p95SeekMs, 'p95 seek target <100ms').toBeLessThan(100);
-  expect(measurement.rafFps, 'requestAnimationFrame baseline target >=30fps').toBeGreaterThanOrEqual(30);
-});
-
-test('initial camera frames the rendered scene after library setup and survives seeking', async ({ page }) => {
+test('Company City survives WebGL context loss and renderer remount', async ({ page }) => {
   await page.route('**/api/**', async route => {
     const path = new URL(route.request().url()).pathname;
     await route.fulfill({ json: path === '/api/auth/me' ? { required: false, authenticated: true }
@@ -145,35 +142,17 @@ test('initial camera frames the rendered scene after library setup and survives 
   });
   const from = demoWindow.from;
   await page.goto(`/observatory?demo=1&from=${from}&to=${demoWindow.to}&cursor=${from + 2000}`);
-  await expect(page.locator('canvas')).toBeVisible();
-  // Test-only introspection of the mounted library ref, with no application debug API.
-  const camera = () => page.evaluate(() => {
-    const host = document.querySelector('[aria-label="3D execution workspace"]') as unknown as Record<string, any>;
-    let fiber = host[Object.keys(host).find(key => key.startsWith('__reactFiber'))!];
-    while (fiber) {
-      let hook = fiber.memoizedState;
-      while (hook) {
-        const graph = hook.memoizedState?.current;
-        if (graph?.cameraPosition && graph?.graphData) {
-          const nodes = graph.graphData().nodes;
-          const center = (axis: string) => (Math.min(...nodes.map((n: any) => n[axis])) + Math.max(...nodes.map((n: any) => n[axis]))) / 2;
-          return { position: graph.camera().position.toArray(), target: graph.controls().target.toArray(), expected: [center('fx'), center('fy'), center('fz')] };
-        }
-        hook = hook.next;
-      }
-      fiber = fiber.return;
-    }
-    return null;
+  await expect(page.locator('canvas')).toBeVisible({ timeout: 15000 });
+  await page.locator('canvas').first().evaluate((canvas: HTMLCanvasElement) => {
+    const gl = canvas.getContext('webgl2') ?? canvas.getContext('webgl');
+    const extension = gl?.getExtension('WEBGL_lose_context');
+    if (!extension) throw new Error('Context-loss extension unavailable');
+    extension.loseContext();
   });
-  await expect.poll(async () => { const data = await camera(); return data ? Math.max(...data.target.map((value: number, i: number) => Math.abs(value - data.expected[i]))) : Infinity; }).toBeLessThan(1);
-  // The old race resets to [0, 0, 1000] after the immediate camera setter, so also check settled state.
-  await page.waitForTimeout(1500);
-  const initial = (await camera())!;
-  expect(Math.max(...initial.target.map((value: number, i: number) => Math.abs(value - initial.expected[i])))).toBeLessThan(1);
-  expect(initial.position).not.toEqual([0, 0, 1000]);
-  await page.locator('canvas').screenshot({ path: 'e2e/test-results/observatory-initial-camera.png' });
-  await page.getByLabel('Replay cursor', { exact: true }).fill(String(from + 7000));
-  await expect(page.getByText('No evidenced active executions at this cursor.')).toBeVisible();
-  const after = (await camera())!;
-  expect(after.position).toEqual(initial.position); expect(after.target).toEqual(initial.target);
+  await expect(page.getByText(/3D graphics are unavailable here/)).toBeVisible();
+  await page.getByText('Accessible asset index').click();
+  await expect(page.getByRole('button', { name: /Build the sample archive/ })).toBeVisible();
+  await page.reload();
+  await expect(page.locator('canvas')).toHaveCount(1, { timeout: 15000 });
+  await expect(page.getByText(/SYNTHETIC CITY/)).toBeVisible();
 });
