@@ -68,3 +68,5 @@ Release binaries matched the published SHA-256 digests. No public upload, pinnin
 3. Before enabling any public mirror, retrieve both cleared samples from a second independent node after the publisher goes offline. Require two byte matches, rejection of corrupt data and a measured recovery after provider loss. Record latency, paid retention terms and renewal cost first.
 
 **Confirmed** are the dated HTTP outcomes, offline byte comparisons and inspected source paths. **Unresolved** are non-US clearance, publisher contracts, production quotas, SkillRAG identity, remote persistence, gateway behavior and cost per retained book. The import limits and source allowlist are proposed product choices.
+
+Next step: [Shared retrieval and AI clone implementation plan](persona-library.md).

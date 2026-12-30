@@ -1,5 +1,7 @@
 # Architecture
 
+See the [persona library implementation plan](persona-library.md) for proposed book retrieval and clone integration.
+
 ## Company workspace
 
 Board, Org, Knowledge Base, Usage & Sessions and Brain Map share desktop and mobile navigation. A note can create an assignment with a source link. The board accepts an owner request key for repeat submissions. Projects and Ring are optional [workspace plugins](addons.md#workspace-plugins). The build generates server and web bindings from the pinned file lists in `app/scripts/official-plugins.json`. The loader requires an installed package and an enabled module before exposing a route. Board, Org, search and map work without tracker views. Existing migrations and reference handling remain in the engine so historical links survive disabling.
