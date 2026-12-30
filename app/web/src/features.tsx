@@ -12,7 +12,7 @@ import Hosts from './routes/Hosts.js';
 import HostPair from './routes/HostPair.js';
 import { Loading as SkillsLoading } from './routes/skills/ui.js';
 
-const Observatory = lazy(() => import('./routes/observatory/Observatory.js'));
+const Observatory = lazy(() => import('./routes/observatory/CompanyCity.js'));
 const Desk = lazy(() => import('./routes/Desk.js'));
 const Skills = lazy(() => import('./routes/skills/Skills.js'));
 const skills = (view: 'library' | 'matrix' | 'machines' | 'changes' | 'detail' | 'agent') => <Suspense fallback={<SkillsLoading what="skills" />}><Skills view={view} /></Suspense>;

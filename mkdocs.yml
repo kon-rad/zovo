@@ -73,6 +73,8 @@ nav:
       - Hosts and commands (quickstart): hosts-and-commands.md
   - Reference:
       - Architecture: architecture.md
+      - Company City visual system: company-city-style-guide.md
+      - Observatory evidence and replay: observatory.md
       - Your vault: vault.md
       - Configuration: configuration.md
       - Vault sync: sync.md
