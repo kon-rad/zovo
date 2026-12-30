@@ -1,3 +1,4 @@
+import { AgentAvatar } from '../../components/AgentAvatar.js';
 import { TrackerReference, useTrackerEnabled } from '../../components/TrackerReference.js';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -65,10 +66,13 @@ export function runtimeOf(chart: OrgChart | null | undefined, name: string | nul
 }
 
 export function AgentChip({ name, chart }: { name: string | null; chart?: OrgChart | null }) {
+  const agent = chart?.agents.find(a => a.name === name);
   const rt = runtimeOf(chart, name);
   const color = rt === 'claude-code' ? 'var(--claude)' : rt === 'hermes' ? 'var(--hermes)' : rt === 'none' ? 'var(--ink-faint)' : 'var(--accent)';
   return (
-    <span className="rounded px-1.5 py-0.5 text-[0.7rem] font-medium text-white" style={{ background: color }} title={rt}>
+    <span className="inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-xs font-medium text-[var(--ink)]"
+      style={{ background: `color-mix(in srgb, ${color} 15%, var(--paper))` }} title={rt}>
+      {name && <AgentAvatar name={name} team={agent?.team_slug} avatar={agent?.avatar} size={18} />}
       {name ?? 'unassigned'}
     </span>
   );

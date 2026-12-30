@@ -5,20 +5,24 @@ const STORAGE_KEY = 'zovo.appearance.v1';
 const GROUPS = [
   { key: 'space', label: 'Spacing', choices: ['compact', 'standard', 'relaxed'] },
   { key: 'size', label: 'Font size', choices: ['small', 'medium', 'large'] },
+  { key: 'font', label: 'Font', choices: ['default', 'serif', 'mono'] },
+  { key: 'palette', label: 'Color palette', choices: ['zovo', 'modern', 'solarized'] },
   { key: 'theme', label: 'Theme', choices: ['light', 'dark', 'system'] },
 ] as const;
 
 type Group = typeof GROUPS[number];
 type Preferences = { [G in Group as G['key']]: G['choices'][number] };
 
-const DEFAULTS: Preferences = { space: 'standard', size: 'medium', theme: 'system' };
+const DEFAULTS: Preferences = { space: 'standard', size: 'medium', theme: 'system', font: 'default', palette: 'zovo' };
 
 function readPreferences(): Preferences {
   try {
     const saved: unknown = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? 'null');
     if (!saved || typeof saved !== 'object') return DEFAULTS;
-    const { space, size, theme } = saved as Record<string, unknown>;
+    const { space, size, theme, font, palette } = saved as Record<string, unknown>;
     return {
+      font: font === 'serif' || font === 'mono' ? font : DEFAULTS.font,
+      palette: palette === 'modern' || palette === 'solarized' ? palette : DEFAULTS.palette,
       space: space === 'compact' || space === 'relaxed' ? space : DEFAULTS.space,
       size: size === 'small' || size === 'large' ? size : DEFAULTS.size,
       theme: theme === 'light' || theme === 'dark' ? theme : DEFAULTS.theme,
@@ -39,7 +43,11 @@ export function useAppearance() {
   function update(next: Preferences): void {
     setPreferences(next);
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        ...next,
+        font: next.font === DEFAULTS.font ? undefined : next.font,
+        palette: next.palette === DEFAULTS.palette ? undefined : next.palette,
+      }));
       setSessionOnly(false);
     } catch {
       setSessionOnly(true);
@@ -113,7 +121,9 @@ export default function Appearance({ preferences, sessionOnly, update, inline = 
                     checked={preferences[key] === choice}
                     onChange={() => update({ ...preferences, [key]: choice })}
                   />
-                  <span>{choice.charAt(0).toUpperCase() + choice.slice(1)}</span>
+                  <span data-font={key === 'font' ? choice : undefined}>
+                    {key === 'palette' && <i aria-hidden className={`palette-dot ${choice}`} />}
+                    {choice.charAt(0).toUpperCase() + choice.slice(1)}</span>
                 </label>
               ))}
             </div>
