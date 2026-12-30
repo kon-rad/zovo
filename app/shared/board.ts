@@ -24,6 +24,7 @@ export type Evidence = z.infer<typeof EvidenceSchema>;
 
 export const BoardContractSchema = z.object({
   evidence: EvidenceSchema.optional(),
+  requiredModel: z.string().trim().min(1).max(200).optional(),
   runOn: z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/).optional(),
   sourceRevision: z.string().min(1).max(500).optional(),
   objective: z.string().optional(), returns: z.array(z.string()).optional(),

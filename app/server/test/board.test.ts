@@ -97,8 +97,12 @@ it('runs a paired ticket through the candidate Agent Dock and records completion
   const app = createApp({ modules: ALL_MODULES, board: { owner: 'owner' } });
   const machine = 'board-worker-fixture';
   const token = randomBytes(32).toString('base64url');
+  const mismatch = await createCard('owner', {
+    title: 'Needs another model', assignee: 'cc-writer', work: 'coding', priority: 1,
+    contract: { runOn: machine, requiredModel: 'other-model' },
+  });
   const card = await createCard('owner', {
-    title: 'Run the local fixture', assignee: 'cc-writer', work: 'coding', contract: { runOn: machine, objective: 'Journal onboarding', sourceRevision: 'design-v2' },
+    title: 'Run the local fixture', assignee: 'cc-writer', work: 'coding', contract: { runOn: machine, requiredModel: 'fixture-model', objective: 'Journal onboarding', sourceRevision: 'design-v2' },
   });
   await query('INSERT INTO hc_tokens(token_hash,machine) VALUES ($1,$2)',
     [createHash('sha256').update(token).digest('hex'), machine]);
@@ -123,13 +127,15 @@ it('runs a paired ticket through the candidate Agent Dock and records completion
       '',
     ].join('\n'), { mode: 0o700 });
     await writeFile(join(vault, 'secondbrain.json'), JSON.stringify({
-      agentDock: { runtimes: { claude: { command: executable, boardPermissionMode: 'bypassPermissions' } } },
+      agentDock: { runtimes: { claude: { command: executable, model: 'fixture-model', boardPermissionMode: 'bypassPermissions' } } },
     }));
     await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
     const origin = 'http://127.0.0.1:' + (server.address() as AddressInfo).port;
     expect(await runBoardTicket(origin, token, vault, new AbortController().signal)).toBe(true);
     expect((await query('SELECT status FROM cards WHERE id=$1', [card.id])).rows[0]).toEqual({ status: 'done' });
 
+    expect((await getCard(mismatch.id)).card.status).toBe('ready');
+    expect((await query('SELECT id FROM card_runs WHERE card_id=$1', [mismatch.id])).rowCount).toBe(0);
     const digest = createHash('sha256').update('Ticket completed').digest('hex');
     const evidence = { delivery: { kind: 'draft', digest } };
     const make = async () => (await request(app).post('/api/board/cards').send({
