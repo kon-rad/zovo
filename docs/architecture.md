@@ -1,6 +1,6 @@
 # Architecture
 
-See the [persona library implementation plan](persona-library.md) for proposed book retrieval and clone integration.
+The [persona library](persona-library.md#scoped-reader) exposes a turn-scoped TypeScript reader over encrypted PostgreSQL generations. Hosts supply current grants and optional local embeddings. The reader returns extractive answers and resolves citations against the original revision. Chat and clone integration remain separate.
 
 ## Company workspace
 
