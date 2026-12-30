@@ -59,6 +59,10 @@ Optional features sit behind `MODULES` (comma list in env). A module that is off
 
 Structured personal settings (which accounts to track, folder-to-division maps, show names, channel handles) go in the vault's `secondbrain.json`, read through `app/server/src/settings.ts`, with an empty default. Never a list of someone's accounts in code.
 
+## Web UI
+
+Read the Web appearance section in docs/architecture.md. Use the shared controls in app/web/src/index.css. Use labelled select elements for choices, including grouped options, and native inputs and textareas. Preserve keyboard, focus and disabled behavior. Use --paper, --paper-sunk, --ink, --ink-dim, --rule, --accent, --focus-ring, --space and --control-radius. Inherit the selected font and reserve --font-mono for code and literal logs. Avoid fixed surface colors and page-specific themes. Check light and dark mode, all palettes, large text and phone widths. Use AgentAvatar for roster portraits.
+
 ## Docs
 
 User-facing behaviour changes update `README.md` or the matching page in `docs/` (the table in `CONTRIBUTING.md`, "Docs", says which). Architecture changes update `docs/architecture.md`.

@@ -50,7 +50,7 @@ function Row({ s, tz }: { s: AgentSessionRow; tz: string }) {
   const persona = personaLabel(s);
   const ctx = contextLabel(s);
   return (
-    <tr className="border-t border-[var(--rule)] align-top">
+    <tr className="border-t border-[var(--rule)] align-top hover:bg-[var(--paper-sunk)] focus-within:bg-[var(--paper-sunk)]">
       <td className="whitespace-nowrap tabular-nums" title={s.started_at ? `${s.started_at} (${tz})` : 'start not recorded'}>{s.started_at ? startedStamp(s.started_at, tz) : <span className={dim}>unknown</span>}</td>
       <td className="whitespace-nowrap tabular-nums" title="elapsed from the first to the last recorded step, not time spent working">{dur ?? <span className={dim}>-</span>}</td>
       <td>{s.host}</td>
@@ -61,7 +61,7 @@ function Row({ s, tz }: { s: AgentSessionRow; tz: string }) {
         {s.channel_bot && s.channel_bot !== s.persona ? <div className="text-xs text-[var(--ink-dim)]">bot {s.channel_bot}</div> : null}</td>
       <td>{s.harness}{s.profile && s.profile !== 'main' ? <span className="text-xs text-[var(--ink-dim)]"> · {s.profile}</span> : null}
         {s.channel ? <span className="ml-1 rounded border border-[var(--rule)] px-1 text-xs text-[var(--ink-dim)]" title={s.channel === 'telegram' ? 'a Telegram chat' : `via ${s.channel}`}>{s.channel}{s.channel_bot ? ` · ${s.channel_bot}` : ''}</span> : null}</td>
-      <td className="max-w-[28rem] truncate max-md:order-first max-md:col-span-2" title={name ?? undefined}><Link className="underline" to={sessionLink(s)}>{name ?? <span className={dim} title="no usable title recorded">{s.external_id.slice(0, 12)}</span>}</Link>
+      <td className="min-w-56 max-w-[28rem] whitespace-normal break-words max-md:order-first max-md:col-span-2" title={name ?? undefined}><Link className="font-medium leading-relaxed text-[var(--accent)] hover:underline" to={sessionLink(s)}>{name ?? <span className={dim} title="no usable title recorded">{s.external_id.slice(0, 12)}</span>}</Link>
         {s.parent_external_id ? <span className="text-xs text-[var(--ink-dim)]"> ({s.harness === 'claude-code' ? 'subagent' : 'continued'})</span> : null}</td>
       <td>{s.task_ids?.length ? s.task_ids.map((id) => <Link key={id} to={`/board/${encodeURIComponent(id)}`} className="block whitespace-nowrap text-xs underline">{id}</Link>) : <span className="text-[var(--ink-faint)]" title={s.task_unresolved_reason ?? undefined}>No verified link</span>}</td>
       <td className="text-xs">{s.models.join(', ')}{s.provider ? <div className="text-[var(--ink-dim)]">{s.provider}</div> : null}</td>
