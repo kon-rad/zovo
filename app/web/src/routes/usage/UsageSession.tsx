@@ -72,7 +72,7 @@ function StepView({ step, show }: { step: AgentStep; show: Show }) {
   }
   return (
     <article aria-label={step.step === 'prompt' ? 'User message' : step.step === 'response' ? 'Assistant message' : label}
-      className={`my-3 rounded-xl border border-[var(--rule)] p-4 ${step.step === 'prompt' ? 'ml-auto w-[92%] bg-[var(--paper-sunk)]' : 'mr-auto w-full'} ${step.subagent ? 'ml-6 border-l border-[var(--rule)] pl-2 max-md:w-[calc(100%-1.5rem)]' : ''}`}>
+      className={`session-message ${step.step === 'prompt' ? 'session-question' : ''} ${step.subagent ? 'ml-6 border-l border-[var(--rule)] pl-2 max-md:w-[calc(100%-1.5rem)]' : ''}`}>
       <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-[var(--ink-dim)]">
         <span className="font-semibold text-[var(--ink)]">{label}</span>{step.step === 'tool_result' && <span>{step.isError === null ? 'outcome unknown' : step.isError ? 'error' : 'success'}</span>}<span>{time(step.ts)}</span><Sub name={step.subagent} />{details}
       </div>
@@ -190,7 +190,21 @@ export default function UsageSession() {
   const ctx = contextLabel(s);
   const activityLink = activityWindow(s, steps);
   return (
-    <div className="h-full overflow-auto break-words p-4">
+    <div className="session-reader h-full overflow-auto break-words p-4">
+      {turns.length > 0 && <nav aria-label="Conversation navigation" className="turn-nav">
+        {(['First', 'Previous', 'Next', 'Last'] as const).map((direction, index) =>
+          <button key={direction} type="button" title={direction + ' loaded turn'} aria-label={direction + ' loaded turn'}
+            onClick={event => {
+              const reader = event.currentTarget.closest('.session-reader')!;
+              const nodes = Array.from(reader.querySelectorAll<HTMLElement>('.session-turn'));
+              const top = reader.getBoundingClientRect().top + 16;
+              const target = direction === 'First' ? nodes[0] : direction === 'Last' ? nodes.at(-1)
+                : direction === 'Next' ? nodes.find(node => node.getBoundingClientRect().top > top + 3)
+                : nodes.reverse().find(node => node.getBoundingClientRect().top < top - 3);
+              target?.scrollIntoView({ block: 'start' });
+            }}>{['⤒', '↑', '↓', '⤓'][index]}</button>)}
+      </nav>}
+      <div className="session-column">
       <Link to="/usage?view=sessions" className="text-xs underline">Back to Usage</Link>
       {meta.data?.modules?.includes('observatory') && (activityLink ? <Link className="ml-3 text-xs underline" to={activityLink}>Show activity</Link> : <span className="ml-3 text-xs">Activity time unknown: no recorded timestamp.</span>)}
       {requestedPart && !steps.some(step => step.key === requestedPart) && !q.isFetchingNextPage && <p>Recorded part is unavailable in the loaded pages.</p>}
@@ -241,9 +255,9 @@ export default function UsageSession() {
         <label className="flex items-center gap-1"><input type="checkbox" checked={show.system} onChange={(e) => setShow({ system: e.target.checked })} />Expand system metadata</label>
       </div>
       {steps.length === 0 && <p className="mt-3 text-sm text-[var(--ink-dim)]">No transcript text is stored for this session, only its token counts.</p>}
-      <div className="mx-auto mt-4 max-w-5xl" aria-label="Session conversation">
+      <div className="mt-4" aria-label="Session conversation">
         {turns.map((t, i) => (
-          <div key={t.prompt?.key ?? `t${i}`} className="border-t border-[var(--rule)] py-2">
+          <div key={t.prompt?.key ?? `t${i}`} className="session-turn">
             {t.prompt && <div id={`step-${t.prompt.key}`}><StepView step={t.prompt} show={show} /></div>}
             {t.items.map((it) => it.kind === 'tool'
               ? <div key={it.pair.call.key}><span id={`step-${it.pair.call.key}`} />{it.pair.result && <span id={`step-${it.pair.result.key}`} />}<ToolCard pair={it.pair} show={show} /></div>
@@ -256,6 +270,7 @@ export default function UsageSession() {
           {q.isFetchingNextPage ? 'Loading…' : 'Load more'}
         </button>
       )}
+      </div>
     </div>
   );
 }

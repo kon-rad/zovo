@@ -6,7 +6,7 @@ import { Router, type Request, type RequestHandler, type Response } from 'expres
 import { z } from 'zod';
 import {
   assignCard, BLOCK_KINDS, blockCard, BoardBus, BoardError, CARD_KINDS, claimCard, commentCard, finishCard, flagCard, getCard, heartbeat, linkCards, listBoards,
-  listCards, listTokens, moveCard, OUTCOMES, reclaim, recordRunOutput, revokeToken, STATUSES, findToken, tagCard, type BoardNotice,
+  boardFilters, listCards, listTokens, moveCard, OUTCOMES, reclaim, recordRunOutput, revokeToken, STATUSES, findToken, tagCard, type BoardNotice,
 } from './service/index.js';
 import {
   authenticatePrincipal,
@@ -88,6 +88,9 @@ const Contract = z.object({
   deskJobRef: z.string().min(1).max(500).optional(),
 });
 const ListQuery = z.object({
+  activity: z.enum(['recent', 'stale', 'all']).optional(),
+  host: z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/).optional(),
+  offset: z.coerce.number().int().min(0).max(2147483647).optional(),
   board: BoardSlug.optional(), status: z.string().regex(/^[a-z,]+$/).optional(), assignee: z.union([Name, z.literal('none')]).optional(), area: Slug.optional(), project: Slug.optional(), feature: Slug.optional(),
   kind: z.enum(CARD_KINDS).optional(), q: z.string().trim().min(1).max(200).optional(),
   // ?id=t_1d4c0eff,2e5d: a deep link to one or several cards, by full id or prefix.
@@ -283,6 +286,9 @@ export function boardRouter(opts: BoardRouterOptions = {}): Router {
     const { id, done_days, area: _a, project: _p, feature: _f, ...rest } = q;
     const ref = await boardErrors(() => trackerRef(q, oldSpelling));
     const response = { cards: await boardErrors(() => listCards({ ...rest, ...ref, ids: id?.split(','), doneDays: done_days }, caller(res).viewer)) } as unknown as BoardCardsResponse;
+    if (q.activity && !q.offset && req.principal?.kind !== 'agent') {
+      response.filters = await boardFilters(q.board, caller(res).viewer);
+    }
     res.json(response);
   }));
 

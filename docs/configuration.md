@@ -14,7 +14,11 @@ The app reads `<vault>/.env` at start (`app/server/src/config.ts`), validates ev
 
 ## Web settings
 
-In the Zovo menu, open **Settings** to change spacing, font size or theme for this browser. **Config** edits existing vault files on the machine serving the web app. It supports the default `secondbrain.json`, `zen.json`, `.agents/org.json` and the three starter JSON schemas under `.agents/classify/`. Keep credentials in the environment. External settings overrides, guard policy, environment files, symlinks and files over 256 KiB are excluded. Only give trusted operators access to the app. Zen settings can change the commands and tools available to agents.
+In the Zovo menu, open **Settings** to change spacing, font size, font, color palette and theme for this browser. The whole workspace updates immediately. Default uses the system sans font. Serif and Mono use installed fonts. Code stays monospaced. Choose Zovo for the original colors, Modern for VS Code inspired neutrals and blue highlights, or Solarized for warm paper and deep teal. Each palette follows Light, Dark or System. Reset defaults restores the original appearance.
+
+In Usage → Sessions, open a session to read the conversation. The right edge controls jump to the first, previous, next or last loaded turn. Load more extends that range. Expand a tool or message to inspect its details. Board assignee tags show the roster portrait or an initial.
+
+**Config** edits existing vault files on the machine serving the web app. It supports the default `secondbrain.json`, `zen.json`, `.agents/org.json` and the three starter JSON schemas under `.agents/classify/`. Keep credentials in the environment. External settings overrides, guard policy, environment files, symlinks and files over 256 KiB are excluded. Only give trusted operators access to the app. Zen settings can change the commands and tools available to agents.
 
 Save checks JSON objects, the instance settings schema and the revision loaded by the editor. Reload discards the draft after confirmation. Restart affected services to pick up cached settings.
 

@@ -73,6 +73,8 @@ nav:
       - Hosts and commands (quickstart): hosts-and-commands.md
   - Reference:
       - Architecture: architecture.md
+      - Company City visual system: company-city-style-guide.md
+      - Observatory evidence and replay: observatory.md
       - Your vault: vault.md
       - Configuration: configuration.md
       - Vault sync: sync.md
@@ -85,6 +87,8 @@ nav:
       - Warehouse guide: warehouse-guide.md
       - Warehouse reference: warehouse.md
       - Retrieval and the chat module: rag.md
+      - Book source research: book-sources.md
+      - Persona library plan: persona-library.md
       - Memory, and how to check it works: memory.md
       - Agent harness: agent-harness.md
       - Zen session provenance: zen-session-metadata.md

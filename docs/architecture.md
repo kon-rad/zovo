@@ -1,5 +1,7 @@
 # Architecture
 
+The [persona library](persona-library.md#scoped-reader) exposes a turn-scoped TypeScript reader over encrypted PostgreSQL generations. Hosts supply current grants and optional local embeddings. The reader returns extractive answers and resolves citations against the original revision. Chat and clone integration remain separate.
+
 ## Company workspace
 
 Board, Org, Knowledge Base, Usage & Sessions and Brain Map share desktop and mobile navigation. A note can create an assignment with a source link. The board accepts an owner request key for repeat submissions. Projects and Ring are optional [workspace plugins](addons.md#workspace-plugins). The build generates server and web bindings from the pinned file lists in `app/scripts/official-plugins.json`. The loader requires an installed package and an enabled module before exposing a route. Board, Org, search and map work without tracker views. Existing migrations and reference handling remain in the engine so historical links survive disabling.
@@ -97,11 +99,11 @@ The rule that keeps this clean: **every value that differs between two users is 
 
 ### Web appearance
 
-The app header offers spacing, font size and theme as independent controls. Spacing uses an 8, 12 or 16 px scale. Text sizes use rem units and respect the browser's base font setting. Theme follows the system until changed explicitly. Both themes use the same paper, sunken paper, rule and ink tokens in `app/web/src/index.css` and retain the chart palettes.
+Settings offers spacing, font size, font, palette and theme as independent controls. Spacing uses an 8, 12 or 16 px scale. Text sizes use rem units and respect the browser's base font setting. Theme follows the system until changed explicitly. Both themes use the same paper, sunken paper, rule and ink tokens in `app/web/src/index.css` and retain the chart palettes.
 
-Use a violet focus indicator, 9 px control corners and thin dividers for new app controls. Keep phone targets at least 44 px tall and phone inputs at least 16 px. Components use native buttons and form controls. Data tables, charts and Markdown retain their own layout rules.
+Use the palette focus indicator, 9 px control corners and thin dividers for new app controls. Keep phone targets at least 44 px tall and phone inputs at least 16 px. Components use native buttons and form controls. Shared select styles use CSS base-select where available. Other browsers use the platform picker. The root data attributes select the font and palette. CSS light-dark() follows the existing color scheme. Data tables, charts and Markdown retain their own layout rules.
 
-The browser stores only the three appearance values under `zovo.appearance.v1`. Each unset or invalid value uses its default. If storage is unavailable, changes apply to the current session. Appearance does not require a server setting or vault change.
+The browser stores appearance preferences under `zovo.appearance.v1`. Each unset or invalid value uses its default. If storage is unavailable, changes apply to the current session. Appearance does not require a server setting or vault change.
 
 ## 3. Deployment modes
 
@@ -192,7 +194,7 @@ The optional `skills` addon (`app/server/src/addons/skills/`) is one service beh
 
 ## Observatory evidence and replay
 
-The optional `observatory` addon reads existing source tables through the owner-session boundary and effective database role. Bounded repeatable-read exports feed the pure versioned reducer in `app/shared/observatory.ts`. Archive steps supply tool evidence; usage rows remain usage measurements. Recorded execution intervals govern visibility, while missing lifecycle and sender provenance remain unknown. Five-minute per-session exports pin pagination and revalidate visibility. See [API and replay contract](observatory.md) and [coordinator audit queries](audits/observatory.sql). The optional `/observatory` browser route loads a complete pinned snapshot into deterministic replay, with a lazy fixed-position Three.js workspace and equivalent HTML inspection. Range and filter changes abort obsolete requests; event/cache/display bounds and idle rendering cleanup limit work. Source detail remains lazy and authorization is rechecked. No new collectors or LLM processing are involved.
+The optional `observatory` addon reads existing source tables through the owner-session boundary and effective database role. Bounded repeatable-read exports feed the pure versioned reducer in `app/shared/observatory.ts`. Archive steps supply tool evidence; usage rows remain usage measurements. Recorded execution intervals govern visibility, while missing lifecycle and sender provenance remain unknown. Five-minute per-session exports pin pagination and revalidate visibility. See [API and replay contract](observatory.md) and [coordinator audit queries](audits/observatory.sql). The `/observatory` route renders Company City: stable Three.js machine, agent, session, current Kanban card and event landmarks, plus folder segments derived from explicit file path attempts. The view has an equivalent HTML activity and asset index. Cursor state controls historical run visibility and past-event display; current board cards remain explicitly current context. Structured path attempts do not establish changed bytes or a complete filesystem view. Range changes abort obsolete requests; scene caps and renderer disposal bound work. Source detail remains lazy and authorization is rechecked. The `observatory` feature key remains for configuration and API compatibility. Visual families and extension rules are in [the Company City visual system](company-city-style-guide.md).
 
 ### Launch provenance boundary
 
@@ -274,3 +276,7 @@ The [plan API](kanban-board.md#plan-a-bounded-objective-over-http) locks the sou
 The [board contract](kanban-board.md#verified-paired-delivery-and-later-measurements) is part of the instruction revision. The authenticated machine supplies a candidate SHA alongside the card, run and revision. Under the existing card and lease locks the server verifies the reviewed draft digest or reads only fixed GitHub REST paths for the pinned pull and merge checks, with redirects disabled and an eight-second total deadline. It stores the checked receipt on the run, emits a board event and forwards verification to the existing project ledger. A database trigger guards transitions that would release dependants. Cards without evidence keep their original behavior.
 
 Observations serialize on the card row and reference the latest verified run. Card events carry the measurement, original objective and proposal. The board detail view selects only the current run. A proposal has no dispatcher, command or grant.
+
+### Book ingestion
+
+The [book storage worker](persona-library.md#storage-worker-fixture) is an unmounted TypeScript package. It uses a scoped PostgreSQL transaction, an isolated Python extractor and an encrypted revision with atomic index activation. Hosts retain session, key and rights management. No vault scan, network publication or chat turn invokes it.
