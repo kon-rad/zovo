@@ -163,6 +163,9 @@ sudo -u postgres psql -tAc "SELECT 1 FROM pg_database WHERE datname='secondbrain
   || sudo -u postgres createdb -O "$APP_USER" secondbrain
 # The migration creates the extension; only a superuser may, so do it here.
 sudo -u postgres psql -d secondbrain -c 'CREATE EXTENSION IF NOT EXISTS vector' >/dev/null
+# The library migration grants its scoped RLS policy to this NOLOGIN role. The
+# migration runner connects as APP_USER, which cannot create database roles.
+bash "$APP_DIR/deploy/provision-migration-roles.sh"
 
 # ---- env file: created once, then only ever edited by hand ----
 install -d -m 750 -o root -g "$APP_USER" /etc/secondbrain

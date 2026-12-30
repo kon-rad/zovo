@@ -45,6 +45,7 @@ jobs:
           cache-dependency-path: app/package-lock.json
       - run: npm ci
       - run: npm run build
+      - run: bash deploy/test-migration-roles.sh
 
   python:
     runs-on: ubuntu-latest
