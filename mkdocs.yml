@@ -85,6 +85,7 @@ nav:
       - Warehouse guide: warehouse-guide.md
       - Warehouse reference: warehouse.md
       - Retrieval and the chat module: rag.md
+      - Book source research: book-sources.md
       - Memory, and how to check it works: memory.md
       - Agent harness: agent-harness.md
       - Zen session provenance: zen-session-metadata.md
