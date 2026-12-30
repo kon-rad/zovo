@@ -4,7 +4,14 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { Pool } from "pg";
-import { Library, discover, mirror, sha, type Edition } from "./index.js";
+import {
+  Reader,
+  Library,
+  discover,
+  mirror,
+  sha,
+  type Edition,
+} from "./index.js";
 
 const pool = new Pool();
 test.after(() => pool.end());
@@ -62,7 +69,37 @@ sys.stdout.buffer.write(b.getvalue())`,
     ]);
   const a = owner(),
     ep = { ...edition, format: "epub" as const };
-  const book = await a.read(await a.import(ep, zip("")));
+  const revision = await a.import(ep, zip(""));
+  const book = await a.read(revision);
+  const reader = new Reader(a, {
+    revisions: [revision],
+    allow: () => true,
+    expires: Date.now() + 60000,
+  });
+  const { hits } = await reader.search("lamp", { revision }, "literal");
+  assert.deepEqual(
+    hits.map((h) => h.start),
+    [2, 9],
+  );
+  assert.deepEqual(
+    hits.map((h) => h.section),
+    book?.sections.map((s) => s.anchor),
+  );
+  assert.notEqual(hits[0].section, hits[1].section);
+  const multi = await a.import(ep, zip("</p><p>second paragraph"));
+  const multiReader = new Reader(a, {
+    revisions: [multi],
+    allow: () => true,
+    expires: Date.now() + 60000,
+  });
+  const chapter = await multiReader.summarize({
+    revision: multi,
+    chapter: hits[0].section,
+  });
+  assert.deepEqual(
+    chapter.claims.map((c) => c.text),
+    ["b lamp", "second paragraph"],
+  );
   assert.equal(book?.text, "b lamp\na lamp");
   assert.equal(book?.sections[1].start, 7);
   await assert.rejects(a.import(ep, zip("<script/>")));

@@ -366,6 +366,17 @@ export class Library {
       return { ...g, edition, original };
     });
   }
+  async active(ids: string[]) {
+    return this.scoped(
+      async (c) =>
+        (
+          await c.query(
+            "SELECT 1 FROM book_imports WHERE revision=ANY($1::uuid[]) AND state='active'",
+            [ids],
+          )
+        ).rowCount === ids.length,
+    );
+  }
   async remove(id: string) {
     return this.scoped(
       async (c) =>
@@ -378,3 +389,10 @@ export class Library {
     );
   }
 }
+
+export {
+  Reader,
+  type Scope,
+  type ReaderOptions,
+  type Operation,
+} from "./retrieval.js";
