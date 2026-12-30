@@ -172,7 +172,13 @@ A paired board claim includes the ticket body and its comments ordered by ID, wi
 
 ## Required models on paired board cards
 
-Set `requiredModel` in the JSON contract passed to `zovo board create --host studio --contract task.json` and supply the title and assignee as usual. Use the exact model identifier that Agent Dock passes on the command line. Older briefs containing “Use model-a if a per-run override exists; otherwise report blocker” also trigger this check. The structured field takes precedence.
+Set `requiredModel` in the JSON contract passed to `zovo board create --host studio --contract task.json` and supply the title and assignee as usual. Use the exact model identifier that Agent Dock passes on the command line. The structured field takes precedence over all prose.
+
+For older host-only tickets, the dispatcher checks the opening instruction in the brief and in owner corrections. The latest recognized owner instruction wins. It accepts “Use model-a if a per-run override exists; otherwise report blocker” or the following complete instruction with the ticket’s host.
+
+> Writer, use Codex model-a on studio for this ticket. Verify the active model before production. If unavailable or different, report the exact blocker without substituting or changing shared defaults.
+
+Use plain text for the instruction. Quoted examples, incidental model mentions and other participants’ comments do not select a model. Each capability retry reads the current instructions under the card lock before claiming.
 
 The authenticated worker first receives a card ID, assignee and unsupported reason with no lease. Agent Dock resolves the local launch command without starting the agent. Only an enabled, installed runtime with an explicit matching model flag qualifies. This checks local configuration, not remote provider access. An implicit CLI default, unavailable command or mismatch leaves the card ready with no run. The worker logs the reason and skips it for this poll. Agent Dock checks again at launch in case settings changed. Ticket text never sets a runtime flag or changes a profile.
 

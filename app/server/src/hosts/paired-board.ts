@@ -10,12 +10,23 @@ const instructions = BoardContractSchema.pick({
 
 // Older paired briefs put this explicit fail-closed instruction in prose.
 // Never use a ticket value as a runtime flag.
-function requirement(card: { contract: Record<string, unknown>; body: string | null }) {
+function requirement(card: { contract: Record<string, unknown>; body: string | null }, corrections: { body: string }[]) {
   if ('requiredModel' in card.contract) {
     const parsed = BoardContractSchema.shape.requiredModel.safeParse(card.contract.requiredModel);
     return parsed.success ? parsed.data : null;
   }
-  return card.body?.match(/\bUse\s+([\w./:-]+)\s+if a per-run override exists[;,]\s*otherwise report (?:a )?blocker\b/i)?.[1];
+  // Only a direct instruction at the start of the brief can constrain a lease.
+  function legacy(text: string) {
+    const override = text.match(/^Use\s+([\w./:-]+)\s+if a per-run override exists[;,]\s*otherwise report (?:a )?blocker(?:\.|$)/i);
+    if (override) return override[1];
+    const verified = text.match(/^[\w-]+, use Codex ([\w./:-]+) on ([\w.-]+) for this ticket\.\s+Verify the active model before production\.\s+If unavailable or different, report the exact blocker without substituting or changing shared defaults\.(?=\s|$)/i);
+    return verified && verified[2] === card.contract.runOn ? verified[1] : undefined;
+  }
+  for (let i = corrections.length - 1; i >= 0; i--) {
+    const model = legacy(corrections[i]!.body);
+    if (model) return model;
+  }
+  return legacy(card.body ?? '');
 }
 
 const bytes = (value: unknown) => Buffer.byteLength(JSON.stringify(value));
@@ -27,8 +38,6 @@ async function handoff(db: PoolClient, id: string) {
   const { rows: [card] } = await db.query(`SELECT id,title,body,assignee,board_slug,area_slug,project_slug,repo,contract
     FROM cards WHERE id=$1`, [id]);
   const contract = instructions.safeParse(card.contract ?? {});
-  const required = requirement(card);
-  if (contract.success && required) contract.data.requiredModel = required;
   const { rows: dependencies } = await db.query(`SELECT p.id,p.status,
     encode(sha256(convert_to(p.result,'UTF8')),'hex') AS result_revision
     FROM card_deps d JOIN cards p ON p.id=d.depends_on WHERE d.card_id=$1 ORDER BY p.id`, [id]);
@@ -43,12 +52,14 @@ async function handoff(db: PoolClient, id: string) {
     if (entry.author === config.orgOwner) ownerCorrections.unshift(entry);
     else if (bytes([entry, ...comments]) <= 8192) comments.unshift(entry);
   }
+  const required = requirement(card, ownerCorrections);
+  if (contract.success && required) contract.data.requiredModel = required;
   const core = { ...card, contract: contract.data, dependencies, ownerCorrections };
   const revision = digest(core);
   if (!contract.success || bytes(core) > 32768) {
-    return { id, assignee: card.assignee, revision, refreshRequired: true };
+    return { required, ticket: { id, assignee: card.assignee, revision, refreshRequired: true } };
   }
-  return { ...core, revision, comments, omitted: (rows[0]?.total ?? 0) - comments.length - ownerCorrections.length };
+  return { required, ticket: { ...core, revision, comments, omitted: (rows[0]?.total ?? 0) - comments.length - ownerCorrections.length } };
 }
 
 // The machine comes only from the authenticated pairing. A ticket supplies text, never an executable.
@@ -57,7 +68,7 @@ export async function pairedBoard(db: PoolClient, machine: string, input: {
   skip?: string[];
   id?: string; run?: string; done?: boolean; result?: string; revision?: string; proof?: unknown }) {
   if (!input.id) {
-    const { rows: [card] } = await db.query(`SELECT k.id,k.assignee,k.board_slug,k.contract,k.body FROM cards k
+    const { rows: [card] } = await db.query(`SELECT k.id,k.assignee,k.board_slug FROM cards k
       JOIN org_agents_effective a ON a.name=k.assignee
       WHERE k.status='ready' AND NOT (k.id=ANY($2::text[])) AND k.contract->>'runOn'=$1 AND board_dispatch_enabled(k.board_slug)
         AND a.retired_at IS NULL AND NOT a.paused AND a.runtime NOT IN ('human','session')
@@ -65,7 +76,7 @@ export async function pairedBoard(db: PoolClient, machine: string, input: {
         AND NOT EXISTS (SELECT FROM card_runs WHERE card_id=k.id AND finished_at IS NULL)
       ORDER BY k.priority,k.created_at FOR UPDATE OF k SKIP LOCKED LIMIT 1`, [machine, input.skip ?? []]);
     if (!card) return null;
-    const required = requirement(card);
+    const { required, ticket } = await handoff(db, card.id);
     const cap = input.capability;
     if (required !== undefined && (!required || !cap || cap.card !== card.id || cap.assignee !== card.assignee || cap.model !== required)) {
       return { unsupported: { card: card.id, assignee: card.assignee,
@@ -75,7 +86,7 @@ export async function pairedBoard(db: PoolClient, machine: string, input: {
     const claimed = await db.query('SELECT id FROM board_card_claim(NULL,NULL,$1,5,$2,NULL,$3)', [card.assignee,card.board_slug,card.id]);
     if (!claimed.rows[0]?.id) return null;
     const run = await db.query('SELECT id::text FROM card_runs WHERE card_id=$1 AND finished_at IS NULL', [card.id]);
-    return { ...await handoff(db, card.id), run: run.rows[0].id };
+    return { ...ticket, run: run.rows[0].id };
   }
   const { rows: [lease] } = await db.query(`SELECT k.id,k.assignee,k.repo,k.contract ? 'evidence' AS gated,
     k.contract->'evidence' AS evidence FROM cards k JOIN card_runs r ON k.id=r.card_id
@@ -85,7 +96,7 @@ export async function pairedBoard(db: PoolClient, machine: string, input: {
   if (input.done === undefined) {
     await db.query('SELECT board_card_heartbeat($1,$2,NULL,NULL,5)', [lease.assignee,input.id]);
   } else {
-    const current = await handoff(db, input.id);
+    const { ticket: current } = await handoff(db, input.id);
     const changed = !!input.revision && current.revision !== input.revision;
     const delivery = lease.gated ? await checkDelivery(db, lease, input.run!, current.revision, input.result ?? '', input.proof,
       !input.done ? input.result || 'Worker blocked' : !input.revision || changed || current.refreshRequired
