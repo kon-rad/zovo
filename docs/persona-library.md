@@ -103,3 +103,22 @@ The TypeScript package in `packages/book-retrieval` implements local ingestion o
 * `remove` clears the original and the entire generation atomically. An owner-keyed fingerprint and withdrawn ID prevent retries. Retain withdrawals separately from snapshots in the host backup system. Replay each withdrawn ID with `remove` before serving restored data. The fixture simulates this replay. Provisioning a backup ledger, key lifecycle, runtime grants and production enablement remain host responsibilities.
 
 Run only against a disposable PostgreSQL database with administrator access. Set standard libpq connection variables, apply the migration, then run `npm ci && npm run check && npm test` in the package. Optionally supply `PG11_FILE` and the independently checked `PG11_SHA` to exercise the record 11 snapshot twice. Keep the snapshot outside the repository.
+
+## Turn-scoped retrieval
+
+Import `Reader` from `packages/book-retrieval/retrieval.ts` alongside the storage worker. Create one reader per authenticated turn. Supply the selected revision IDs, an absolute expiry in milliseconds, an optional abort signal and a synchronous `authorize(revision)` that checks the current principal, conversation, policy epoch and operation grants. Deny with null. Never construct this scope from client JSON. Discard the reader after the turn.
+
+| Call | Contract |
+|---|---|
+| `catalog(query)` | Search readable edition fields and optional host-approved discovery records. Metadata-only records have no revision. The sections list supplies anchors and byte boundaries. |
+| `readRange(revision,start,end)` | Read a nonempty half-open UTF-8 range within one section, up to 65,536 bytes. A read grant permits direct display. |
+| `search(query,{mode,revision,work,section})` | Optional filters narrow the selection. Literal mode returns up to five exact matches in revision and byte order. Hybrid mode combines distinct query term matches and cosine scores above 0.30 by reciprocal rank, suppressing overlapping chunks. |
+| `answer(question,filter)` | Multiple selected editions return ambiguous with revision choices. Narrow the selection and retry. A supported answer is an extractive sentence from retrieved evidence. No supported sentence yields missing. |
+| `summarize(revision,section?)` | Visit every selected chunk and retain the sentence with the most distinct words per section. The visited count, missing anchors and complete, partial or missing status describe section coverage. Complete means every requested section contributed evidence. |
+| `resolveCitation(citation)` | Resolve the opaque part of a library locator in the issuing reader. The worker rechecks grants and reads the original revision. The digest covers citation text. Private editions have no external URL. |
+
+Search, answers and summaries require read, index and quote grants. Provide an optional trusted local `embed(text)` function returning a number array. Only model-authorized selections use it. Missing or failed embeddings yield lexical_only coverage. The reader performs no network calls or generative inference. It processes selected generations in memory, embeds chunks per request and rechecks access before release. Hosts should bound selections and cancel expensive requests. There is no persistent vector cache, paid provider, HTTP route or chat integration in this package.
+
+### Optional relevance check
+
+Install `npm install --no-save --package-lock=false @huggingface/transformers@3.8.1` in the package after the standard install. Set `BOOK_MODEL_DIR` to an absolute local copy of Xenova/all-MiniLM-L6-v2 at revision `751bff37182d3f1213fa05d7196b954e230abad9` containing config.json, tokenizer.json, tokenizer_config.json and onnx/model_quantized.onnx. Run `npm test` with the disposable database. The test disables remote loading, checks five paraphrases and two unrelated questions, verifies the dock answer and reports warm query times. This tiny English fixture measures regressions, not production latency or general accuracy.

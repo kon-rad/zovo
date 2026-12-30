@@ -1,3 +1,4 @@
+import { Reader } from "./retrieval.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
@@ -62,7 +63,19 @@ sys.stdout.buffer.write(b.getvalue())`,
     ]);
   const a = owner(),
     ep = { ...edition, format: "epub" as const };
-  const book = await a.read(await a.import(ep, zip("")));
+  const revision = await a.import(ep, zip(""));
+  const book = await a.read(revision);
+  const reader = new Reader(a, {
+    revisions: [revision],
+    expires: Date.now() + 60000,
+    authorize: () => ({ read: true, quote: true, index: true, model: false }),
+  });
+  const { hits } = await reader.search("lamp", { mode: "literal" });
+  assert.deepEqual(
+    hits.map((h) => h.start),
+    [2, 9],
+  );
+  assert.notEqual(hits[0].section, hits[1].section);
   assert.equal(book?.text, "b lamp\na lamp");
   assert.equal(book?.sections[1].start, 7);
   await assert.rejects(a.import(ep, zip("<script/>")));
