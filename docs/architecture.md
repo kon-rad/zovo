@@ -280,3 +280,5 @@ Observations serialize on the card row and reference the latest verified run. Ca
 ### Book ingestion
 
 The [book storage worker](persona-library.md#storage-worker-fixture) is an unmounted TypeScript package. It uses a scoped PostgreSQL transaction, an isolated Python extractor and an encrypted revision with atomic index activation. Hosts retain session, key and rights management. No vault scan, network publication or chat turn invokes it.
+
+The [turn-scoped book reader](persona-library.md#turn-scoped-retrieval) sits above the storage worker. A host supplies live grants, selected revisions and optional local embeddings. The reader ranks authorized chunks, extracts claims from source bytes and resolves citation handles only within the issuing turn. No shared plaintext index or cross-host session is introduced.
