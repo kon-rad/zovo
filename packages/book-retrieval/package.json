@@ -1,0 +1,19 @@
+{
+  "name": "@zovo/book-retrieval",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "tsx --test *.test.ts",
+    "check": "tsc --noEmit --strict --target es2022 --module nodenext --skipLibCheck *.ts"
+  },
+  "dependencies": {
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/pg": "^8.23.1",
+    "tsx": "^4.23.18",
+    "typescript": "^5.9.3"
+  }
+}

@@ -276,3 +276,7 @@ The [plan API](kanban-board.md#plan-a-bounded-objective-over-http) locks the sou
 The [board contract](kanban-board.md#verified-paired-delivery-and-later-measurements) is part of the instruction revision. The authenticated machine supplies a candidate SHA alongside the card, run and revision. Under the existing card and lease locks the server verifies the reviewed draft digest or reads only fixed GitHub REST paths for the pinned pull and merge checks, with redirects disabled and an eight-second total deadline. It stores the checked receipt on the run, emits a board event and forwards verification to the existing project ledger. A database trigger guards transitions that would release dependants. Cards without evidence keep their original behavior.
 
 Observations serialize on the card row and reference the latest verified run. Card events carry the measurement, original objective and proposal. The board detail view selects only the current run. A proposal has no dispatcher, command or grant.
+
+### Book ingestion
+
+The [book storage worker](persona-library.md#storage-worker-fixture) is an unmounted TypeScript package. It uses a scoped PostgreSQL transaction, an isolated Python extractor and an encrypted revision with atomic index activation. Hosts retain session, key and rights management. No vault scan, network publication or chat turn invokes it.
