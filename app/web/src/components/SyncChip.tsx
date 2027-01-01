@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../lib/api.js';
 
@@ -17,9 +18,27 @@ function timeAgo(iso: string): string {
  * commit or cannot push. Hidden where no sync is installed, so a fresh install shows nothing.
  */
 export default function SyncChip() {
+  const detailId = useId();
   const q = useQuery({ queryKey: ['sync-state'], queryFn: api.syncState, refetchInterval: 60_000, retry: false });
   const s = q.data;
   if (!s || !s.installed) return null;
+
+  if (s.last_result === 'error' && s.last_error?.startsWith('Unreadable files (')) {
+    return (
+      <>
+        <button type="button" popoverTarget={detailId}
+          className="min-h-11 shrink-0 text-xs text-red-600 underline">
+          Vault sync: unreadable files
+        </button>
+        <div id={detailId} popover="auto"
+          className="m-auto w-[min(28rem,90vw)] whitespace-normal rounded border border-[var(--rule)] bg-[var(--paper)] p-4 text-[var(--ink)] [overflow-wrap:anywhere]">
+          <p>{s.last_error}</p>
+          <button type="button" popoverTarget={detailId} popoverTargetAction="hide"
+            className="mt-2 min-h-11 underline">Close</button>
+        </div>
+      </>
+    );
+  }
 
   let label: string;
   let bad = false;
