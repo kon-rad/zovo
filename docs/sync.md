@@ -134,3 +134,9 @@ Why the engine ships this rather than leaving it to a cron line per machine:
 - **Secrets live where people type.** The laptop is where keys end up in the wrong file, and the push is the moment it becomes a leak. Scanning the staged diff, not the working tree, catches exactly what is about to leave.
 - **Roles instead of machine names.** The first version of this ran as two private scripts, one per machine, each with the other's file names baked in. `owner`/`agent` plus an `agentOwned` list says the same thing for any number of machines and holds nothing personal.
 - **State on disk, not in the vault.** `sync.json` is per machine and would be a commit per hour per machine if it lived in the repo. The optional heartbeat piggybacks on commits that happen anyway.
+
+## Unreadable files
+
+Before staging, sync checks whether it can open changed regular files. If access fails, open **Vault sync: unreadable files** in the app header or run `zovo vault sync status` on the affected machine. The private error shows up to four relative paths. Unsafe, sensitive or overly long names are withheld. Check the listed files' ownership, read permissions and parent directory access for the sync user. Correct the writer's permissions if it generates the files. Retry with `zovo vault sync run --dry-run`, then let the next scheduled run sync normally.
+
+A dry run scans with a temporary index and still fetches remote updates. It leaves existing staging, agent-owned edits and the heartbeat file untouched.

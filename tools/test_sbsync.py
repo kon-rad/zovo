@@ -695,3 +695,68 @@ def test_duration_text():
     assert sbsync.duration(td(minutes=7)) == "7m"
     assert sbsync.duration(td(hours=5, minutes=12)) == "5h 12m"
     assert sbsync.duration(td(days=3, hours=4, minutes=30)) == "3d 4h"
+
+
+@pytest.mark.parametrize("dry", [True, False])
+@pytest.mark.parametrize("path", ["note.md", "new folder/report.md"])
+def test_unreadable_recovery(world, monkeypatch, dry, path):
+    m = Machine(*world, "desk", "owner")
+    p = m.write(path, "private fixture text")
+    p.chmod(0)
+    try:
+        if os.access(p, os.R_OK):
+            pytest.skip("privileged reader")
+        state = m.run(monkeypatch, dry_run=dry)
+        assert state["last_result"] == "error"
+        assert "vault" not in state
+        assert (m.state / "sync.json").stat().st_mode & 0o777 == 0o600
+        assert path in state["last_error"] and "ownership" in state["last_error"]
+        assert str(m.vault) not in state["last_error"] and "private fixture" not in m.log()
+        assert not git(m.vault, "diff", "--cached", "--name-only")
+    finally:
+        p.chmod(0o600)
+    assert m.run(monkeypatch)["last_error"] is None
+    assert git(m.vault, "show", "origin/main:" + path) == "private fixture text"
+
+
+def test_permission_race(world, monkeypatch):
+    m = Machine(*world, "desk", "owner")
+    m.write("late file.md", "changed")
+    run = sbsync.Git.run
+
+    def race(self, *args, **kwargs):
+        if args[:2] == ("add", "-A"):
+            raise subprocess.CalledProcessError(128, ["git", "-C", str(m.vault), *args],
+                stderr="error: open('late file.md'): Permission denied\nerror: private text\nfatal: updating files failed")
+        return run(self, *args, **kwargs)
+
+    monkeypatch.setattr(sbsync.Git, "run", race)
+    error = m.run(monkeypatch)["last_error"]
+    assert "late file.md" in error and "private text" not in error
+
+
+def test_dry_preserves_index_and_owned(world, monkeypatch):
+    m = Machine(*world, "desk", "owner", agentOwned=["projects.md", "local.md"], heartbeat=True)
+    m.write("projects.md", "local")
+    git(m.vault, "add", "projects.md")
+    m.write("projects.md", "more")
+    m.write(".gitignore", "ignored.md\n")
+    for name in ["ignored.md", "local.md"]:
+        m.write(name, "local").chmod(0)
+    (m.vault / "note.md").unlink()
+    index = m.vault / ".git/index"
+    before = index.read_bytes()
+    assert m.run(monkeypatch, dry_run=True)["last_result"] == "dry-run"
+    assert not (m.vault / ".sync").exists()
+    assert index.read_bytes() == before and m.read("projects.md") == "more"
+    assert m.run(monkeypatch)["last_result"] == "ok"
+    assert m.read("projects.md") == "report v1\n"
+    assert not git(m.vault, "ls-files", "note.md", "local.md")
+
+
+def test_permission_diagnostics_are_bounded():
+    error = sbsync.stage_error('error: open("folder/name.md"): Permission denied\nfatal: adding files failed')
+    assert 'folder/name.md' in error
+    for path in ['/outside', '../outside', 'dir/.env', 'key.pem', 'a\nb', 'x' * 161]:
+        assert sbsync.display_path(path) == '[path withheld]'
+    assert '(+2 more)' in sbsync.read_error(list('abcdef'))

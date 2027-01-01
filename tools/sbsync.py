@@ -18,6 +18,9 @@ import os
 import re
 import shutil
 import socket
+import stat
+import tempfile
+from contextlib import ExitStack
 import subprocess
 import sys
 import time
@@ -265,7 +268,7 @@ class State:
         self.data["machine"] = s.machine
         self.data["role"] = s.role
         self.data["policy"] = s.conflicts
-        self.data["vault"] = str(s.vault)
+        self.data.pop("vault", None)
 
     def log(self, msg: str) -> None:
         line = f"{iso(utcnow())} {msg}"
@@ -273,15 +276,16 @@ class State:
         try:
             self.s.state_dir.mkdir(parents=True, exist_ok=True)
             with self.log_file.open("a") as fh:
+                os.fchmod(fh.fileno(), 0o600)
                 fh.write(line + "\n")
         except OSError:
             pass
 
     def save(self) -> None:
         self.s.state_dir.mkdir(parents=True, exist_ok=True)
-        tmp = self.file.with_suffix(".tmp")
-        tmp.write_text(json.dumps(self.data, indent=2, sort_keys=True) + "\n")
-        os.replace(tmp, self.file)
+        with tempfile.NamedTemporaryFile("w", dir=self.s.state_dir, delete=False) as tmp:
+            json.dump(self.data, tmp, indent=2, sort_keys=True)
+        os.replace(tmp.name, self.file)
 
     def alert(self, key: str, title: str, text: str, repeat: Optional[timedelta] = None) -> None:
         """Once per key until clear(key); with `repeat`, again every `repeat` while the key stays active."""
@@ -389,10 +393,57 @@ def settle(s: Settings, git: Git, st: State) -> None:
                 continue
         if not recent:
             return
-        st.log(f"settle: {summary(recent)} changed in the last {int(s.settle_seconds)} s; waiting ({check + 1}/{SETTLE_CHECKS})")
+        st.log(f"settle: {summary([display_path(p) for p in recent])} changed in the last {int(s.settle_seconds)} s; waiting ({check + 1}/{SETTLE_CHECKS})")
         if check < SETTLE_CHECKS - 1 and s.settle_wait > 0:
             time.sleep(s.settle_wait)
     st.log("settle: still changing; going ahead")
+
+
+def display_path(path: str) -> str:
+    parts = path.split("/")
+    if (not path.isprintable() or len(path) > 160 or "\\" in path or ":" in path
+            or any(part in ("", ".", "..") or SECRET_NAME.match(part.lower()) for part in parts)
+            or any(rx.search(path.encode()) for _, rx in SECRET_PATTERNS)):
+        return "[path withheld]"
+    return path
+
+
+def read_error(paths: List[str]) -> str:
+    sample = ", ".join(display_path(p) for p in paths[:4])
+    more = f" (+{len(paths) - 4} more)" if len(paths) > 4 else ""
+    return (f"Unreadable files ({len(paths)}): {sample}{more}. "
+            "Check ownership and read permissions for the sync user, then retry sync.")
+
+
+def unreadable(git: Git, excluded: set) -> List[str]:
+    blocked = []
+    for xy, path in git.status():
+        if xy[1] == "D" or path in excluded:
+            continue
+        target = git.vault / path
+        try:
+            if stat.S_ISREG(target.lstat().st_mode):
+                # Probe access without reading bytes or following a replacement symlink.
+                os.close(os.open(target, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW))
+        except FileNotFoundError:
+            continue
+        except PermissionError:
+            blocked.append(path)
+    return blocked
+
+
+def stage_error(stderr: str) -> str:
+    # Git often ends with a generic fatal line. Never forward arbitrary stderr.
+    paths = []
+    for line in stderr.splitlines():
+        match = re.fullmatch(
+            r"""error: (?:open\(["'](.+)["']\)|(?:unable to open )?'(.+)'): """
+            r"(?:Permission denied|Operation not permitted)", line)
+        if match:
+            paths.append(match[1] or match[2])
+    if paths:
+        return read_error(list(dict.fromkeys(paths)))
+    return "git add -A failed. Check file permissions and run git status in the vault."
 
 
 def drop_unowned(s: Settings, git: Git) -> List[str]:
@@ -423,7 +474,7 @@ def guard(s: Settings, git: Git, staged: List[Tuple[str, str]], st: State) -> Li
             size = 0
         if size > s.max_bytes:
             problems.append(f"{p}: {size / (1024 * 1024):.1f} MB is over the {s.max_bytes // (1024 * 1024)} MB cap")
-    scanned = gitleaks(s, st)
+    scanned = gitleaks(s, st, git)
     if scanned is None:
         for p in paths:
             data = git.blob(f":{p}")
@@ -438,7 +489,7 @@ def guard(s: Settings, git: Git, staged: List[Tuple[str, str]], st: State) -> Li
     return problems
 
 
-def gitleaks(s: Settings, st: State) -> Optional[List[str]]:
+def gitleaks(s: Settings, st: State, git: Git) -> Optional[List[str]]:
     """Staged-diff scan with gitleaks when installed: a list of problems, or None when it could not run."""
     exe = shutil.which("gitleaks")
     if not exe:
@@ -452,7 +503,7 @@ def gitleaks(s: Settings, st: State) -> Optional[List[str]]:
     ]
     for cmd in attempts:
         try:
-            r = subprocess.run(cmd, capture_output=True, text=True, timeout=300, cwd=str(s.vault))
+            r = subprocess.run(cmd, capture_output=True, text=True, timeout=300, cwd=str(s.vault), env=git.env)
         except (OSError, subprocess.TimeoutExpired) as e:
             st.log(f"gitleaks did not run ({e}); using the built-in rules")
             return None
@@ -670,9 +721,9 @@ def run_once(s: Settings) -> int:
         return finish("conflict", summary(files))
 
     if not git.ok("rev-parse", "--git-dir"):
-        return finish("error", f"{s.vault} is not a git checkout")
+        return finish("error", "vault is not a git checkout")
 
-    with Lock(s) as got:
+    with Lock(s) as got, ExitStack() as cleanup:
         if not got:
             return finish("busy", "another sync run is going")
         busy = git.busy()
@@ -680,10 +731,25 @@ def run_once(s: Settings) -> int:
             return finish("busy", f"git is busy ({busy})")
         try:
             settle(s, git, st)
-            dropped = drop_unowned(s, git)
+            excluded = set(s.agent_owned) if s.role == "owner" else set()
+            blocked = unreadable(git, excluded)
+            if blocked:
+                return finish("error", read_error(blocked))
+            if s.dry_run:
+                # Keep the real index (including partial staging) and worktree intact.
+                scratch = Path(cleanup.enter_context(tempfile.TemporaryDirectory()))
+                index = git.git_dir() / "index"
+                if index.exists():
+                    shutil.copyfile(index, scratch / "index")
+                git.env["GIT_INDEX_FILE"] = str(scratch / "index")
+            dropped = [] if s.dry_run else drop_unowned(s, git)
             if dropped:
                 st.log(f"dropped local changes to agent-owned {', '.join(dropped)}")
-            git.run("add", "-A")
+            try:
+                exclusions = [f":(exclude,literal){p}" for p in sorted(excluded)]
+                git.run("add", "-A", "--", ".", *exclusions)
+            except subprocess.CalledProcessError as e:
+                return finish("error", stage_error(e.stderr or ""))
             for path in s.agent_owned if s.role == "owner" else []:
                 git.run("reset", "-q", "--", path, check=False)
             if s.embedded == "ignore":
@@ -698,7 +764,7 @@ def run_once(s: Settings) -> int:
                     st.alert("refused", "Second Brain sync refused to commit", "; ".join(problems))
                     return finish("refused", "; ".join(problems))
                 st.clear("refused")
-                if s.heartbeat:
+                if s.heartbeat and not s.dry_run:
                     heartbeat(s, git)
                     staged = git.staged()
                 paths = [p for _, p in staged]
@@ -794,7 +860,6 @@ def cmd_status(s: Settings, as_json: bool) -> int:
         print(json.dumps({**st.data, "conflict_copies": [c for c, _ in copies]}, indent=2, sort_keys=True))
         return 0
     d = st.data
-    print(f"vault:        {s.vault}")
     print(f"machine:      {s.machine} ({s.role}, conflicts: {s.conflicts})")
     print(f"last run:     {d.get('last_run') or 'never'}  result: {d.get('last_result') or '-'}")
     print(f"last success: {d.get('last_success') or 'never'}")
